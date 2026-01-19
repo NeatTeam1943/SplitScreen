@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.splitscreen.app</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/gilsamedia/Documents/Codes/TypeScript/React/splitscreen/start-app.sh</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>/Users/gilsamedia/Documents/Codes/TypeScript/React/splitscreen/logs/output.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/gilsamedia/Documents/Codes/TypeScript/React/splitscreen/logs/error.log</string>
+    <key>WorkingDirectory</key>
+    <string>/Users/gilsamedia/Documents/Codes/TypeScript/React/splitscreen</string>
+</dict>
+</plist>

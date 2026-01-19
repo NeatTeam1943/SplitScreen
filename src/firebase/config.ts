@@ -3,18 +3,15 @@ import { getAuth } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
 import { getAnalytics } from "firebase/analytics";
 
-// Your web app's Firebase configuration
-// Replace these values with your Firebase project configuration
 const firebaseConfig = {
-    apiKey: "AIzaSyBh-cQ3wVvTziNXI1gtkMoazPemMO5miJg",
-    authDomain: "splitscreen-6adda.firebaseapp.com",
-    projectId: "splitscreen-6adda",
-    storageBucket: "splitscreen-6adda.firebasestorage.app",
-    messagingSenderId: "12875216844",
-    appId: "1:12875216844:web:7f0e6f5465b66857c34f69",
-    measurementId: "G-ZYDNVZHFNW"
-  };
-  
+  apiKey: "AIzaSyB2UpbdZvmUGQG_3DO5y-hb0e8CHf2K-s4",
+  authDomain: "splitscreen-8f8b3.firebaseapp.com",
+  projectId: "splitscreen-8f8b3",
+  storageBucket: "splitscreen-8f8b3.firebasestorage.app",
+  messagingSenderId: "925569815300",
+  appId: "1:925569815300:web:5dd18a4f304d14a1007651",
+  measurementId: "G-NCCL6CLWLD"
+};
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig)
