@@ -81,7 +81,7 @@
 }
 
 .birthday-names .name {
-  font-size: 3rem;
+  font-size: 2.5rem;
   font-weight: 700;
   padding: 0.8rem 1.5rem;
   background: rgba(255, 255, 255, 0.3);
@@ -90,7 +90,7 @@
 }
 
 .birthday-date {
-  font-size: 1.5rem;
+  font-size: 2rem;
   font-weight: 500;
   opacity: 0.95;
 }
@@ -104,14 +104,14 @@
 }
 
 .timer-label {
-  font-size: 1.2rem;
+  font-size: 2rem;
   margin-bottom: 0.8rem;
   opacity: 0.9;
   font-weight: 500;
 }
 
 .timer-display {
-  font-size: 4rem;
+  font-size: 9rem;
   font-weight: 700;
   font-family: 'Courier New', monospace;
   text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
