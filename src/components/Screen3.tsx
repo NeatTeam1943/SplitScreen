@@ -72,7 +72,7 @@ function Screen3() {
       }
 
       // Create birthday date at midnight Israel time
-      let bdayDate = new Date(currentYear, month, day, 0, 0, 0)
+      let bdayDate = new Date(currentYear, month, day , 0, 0, 0)
       
       // If birthday already passed this year, try next year
       if (bdayDate < now) {
@@ -152,7 +152,7 @@ function Screen3() {
                 ))}
               </div>
               <div className="birthday-date">
-                {formatUTCDate(nextBirthday.date, { 
+                {nextBirthday.date.toLocaleDateString('en-US', { 
                   month: 'long', 
                   day: 'numeric'
                 })}
