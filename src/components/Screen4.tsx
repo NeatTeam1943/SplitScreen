@@ -1,22 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from '../firebase/config'
+import { fetchLiveStreams, type Webcast } from '../streams'
 import './Screen4.css'
-
-interface Webcast {
-  type: string
-  channel: string
-  date?: string
-  file?: string
-}
-
-interface Event {
-  key: string
-  name: string
-  webcasts: Webcast[]
-  start_date: string
-  end_date: string
-}
 
 interface StreamData {
   link: string
@@ -34,7 +20,7 @@ function Screen4() {
   // Convert regular URL to embed format (for Firebase links)
   const convertToEmbedUrl = useCallback((url: string): string | null => {
     // YouTube URL patterns
-    const youtubeRegex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/
+    const youtubeRegex = /(?:youtube\.com\/(?:[^/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?/\s]{11})/
     const youtubeMatch = url.match(youtubeRegex)
     if (youtubeMatch) {
       return `https://www.youtube.com/embed/${youtubeMatch[1]}?autoplay=1&mute=0`
@@ -93,66 +79,6 @@ function Screen4() {
     return () => unsubscribe()
   }, [convertToEmbedUrl])
 
-  // Fetch live streams from The Blue Alliance API (only if not using Firebase)
-  const fetchLiveStreams = async () => {
-    try {
-      // Get current year
-      const currentYear = new Date().getFullYear()
-      
-      // Fetch events for current year
-      // TBA API key is optional but recommended (get from https://www.thebluealliance.com/account)
-      const apiKey = import.meta.env.VITE_TBA_API_KEY || ''
-      
-      const headers: HeadersInit = {}
-      if (apiKey) {
-        headers['X-TBA-Auth-Key'] = apiKey
-      }
-
-      const response = await fetch(
-        `https://www.thebluealliance.com/api/v3/events/${currentYear}`,
-        { headers }
-      )
-
-      if (!response.ok) {
-        throw new Error(`TBA API error: ${response.status}`)
-      }
-
-      const events: Event[] = await response.json()
-      return processEventsForLiveStreams(events)
-    } catch (error) {
-      console.error('Error fetching streams:', error)
-      return []
-    }
-  }
-
-  const processEventsForLiveStreams = (events: Event[]): Webcast[] => {
-    const now = new Date()
-    const streams: Webcast[] = []
-
-    // Filter events that are currently happening (within date range)
-    const activeEvents = events.filter(event => {
-      const startDate = new Date(event.start_date)
-      const endDate = new Date(event.end_date)
-      // Add a day buffer to catch events that just ended or are starting
-      endDate.setDate(endDate.getDate() + 1)
-      return now >= startDate && now <= endDate
-    })
-
-    // Collect all webcasts from active events
-    activeEvents.forEach(event => {
-      if (event.webcasts && event.webcasts.length > 0) {
-        event.webcasts.forEach(webcast => {
-          // Prioritize YouTube and Twitch streams
-          if (webcast.type === 'youtube' || webcast.type === 'twitch') {
-            streams.push(webcast)
-          }
-        })
-      }
-    })
-
-    return streams
-  }
-
   const convertWebcastToEmbedUrl = useCallback((webcast: Webcast): string | null => {
     if (webcast.type === 'youtube') {
       if (webcast.channel) {
@@ -162,7 +88,7 @@ function Screen4() {
         
         // If it's a full URL, extract the ID
         if (webcast.channel.includes('youtube.com') || webcast.channel.includes('youtu.be')) {
-          const videoMatch = webcast.channel.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/)
+          const videoMatch = webcast.channel.match(/(?:youtube\.com\/(?:[^/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?/\s]{11})/)
           if (videoMatch) {
             return `https://www.youtube.com/embed/${videoMatch[1]}?autoplay=1&mute=0`
           }

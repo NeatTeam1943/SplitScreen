@@ -1,0 +1,156 @@
+/* Sizes use container units so text stays readable in any quadrant. */
+.screen-wrapper { container-type: size; }
+
+.cd {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 3cqmin 4cqmin;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.5cqmin;
+  text-align: center;
+  color: #fff;
+  font-family: system-ui, 'Segoe UI', Arial, sans-serif;
+  overflow: hidden;
+  position: relative;
+}
+.cd > :not(.strips) { position: relative; z-index: 1; }
+.cd-frc { background: #0020d6; --accent: #ffd54a; --panel: rgba(0, 8, 70, 0.72); }
+.cd-ftc { background: #d32f2f; --accent: #ffe14d; --panel: rgba(70, 0, 0, 0.6); }
+.cd-birthday { background: #b0236b; --accent: #fff3b0; --panel: rgba(70, 0, 40, 0.6); }
+
+/* Label becomes a small pill */
+.cd-label {
+  font-size: 3.6cqmin;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.8cqmin 3cqmin;
+  border-radius: 999px;
+  background: var(--panel);
+  white-space: nowrap;
+}
+.cd-icon { margin-right: 0.4em; }
+
+/* Title + date grouped, taking the flexible space above the clock */
+.cd-head {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2cqmin;
+}
+.cd-title {
+  font-size: 9cqmin;
+  font-weight: 900;
+  line-height: 1.1;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-shadow: 0 0.4cqmin 1.2cqmin rgba(0, 0, 0, 0.35);
+}
+.cd-date {
+  font-size: 4cqmin;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+/* Clock panel */
+.cd-clock {
+  background: var(--panel);
+  border-radius: 4cqmin;
+  padding: 2cqmin 6cqmin;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6cqmin;
+  flex: 0 0 auto;
+}
+.cd-days {
+  color: var(--accent);
+  font-weight: 900;
+  line-height: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 1.5cqmin;
+}
+.cd-days-num { font-size: 18cqmin; font-variant-numeric: tabular-nums; }
+.cd-ended { font-size: 12cqmin; text-align: center; }
+.cd-days-unit { font-size: 6cqmin; text-transform: uppercase; letter-spacing: 0.06em; }
+.cd-hms {
+  font-size: 9cqmin;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-family: 'Consolas', 'Courier New', monospace;
+  line-height: 1.1;
+  opacity: 0.95;
+}
+
+/* Upcoming list as compact rows */
+.cd-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1cqmin;
+  font-size: 3.4cqmin;
+}
+.cd-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqmin;
+  padding: 1cqmin 2.5cqmin;
+  border-radius: 1.8cqmin;
+  background: var(--panel);
+}
+.cd-li-title {
+  flex: 1 1 0;
+  min-width: 0;
+  font-weight: 700;
+  text-align: start;
+  unicode-bidi: plaintext;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cd-li-when { flex: 0 0 auto; opacity: 0.85; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cd-li-days { color: var(--accent); font-weight: 800; margin-left: 0.5em; }
+
+.cd-empty { margin: auto; font-size: 6cqmin; font-weight: 700; opacity: 0.8; }
+
+/* Wide containers: title and clock side by side so the width is used. */
+@container (min-aspect-ratio: 13/10) {
+  .cd {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    column-gap: 4cqw;
+    row-gap: 2cqh;
+    padding: 3cqh 3cqw;
+    align-items: center;
+  }
+  .cd-label { grid-column: 1 / -1; justify-self: center; font-size: 5cqh; padding: 1cqh 3cqw; }
+  .cd-head { grid-column: 1; grid-row: 2; align-items: flex-start; text-align: start; }
+  .cd-title { font-size: min(16cqh, 7cqw); -webkit-line-clamp: 3; }
+  .cd-date { font-size: min(7cqh, 3cqw); }
+  .cd-clock { grid-column: 2; grid-row: 2; padding: 3cqh 3cqw; border-radius: 4cqh; }
+  .cd-days-num { font-size: min(34cqh, 14cqw); }
+  .cd-ended { font-size: min(18cqh, 7cqw); }
+  .cd-days-unit { font-size: min(11cqh, 4.5cqw); }
+  .cd-hms { font-size: min(17cqh, 7cqw); }
+  .cd-list { grid-column: 1 / -1; grid-row: 3; font-size: min(5cqh, 2.2cqw); gap: 1cqh; }
+  .cd-list li { padding: 1cqh 2cqw; }
+  .cd-empty { grid-column: 1 / -1; grid-row: 2; font-size: 9cqh; }
+}
