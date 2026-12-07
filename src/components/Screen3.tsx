@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { collection, onSnapshot } from 'firebase/firestore'
 import { db } from '../firebase/config'
-import { getUTCTime, formatUTCDate } from '../utils/timezone'
+import { getUTCTime } from '../utils/timezone'
 import './Screen3.css'
 
 interface Birthday {

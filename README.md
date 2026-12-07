@@ -148,3 +148,10 @@ export default defineConfig([
   },
 ])
 ```
+
+## Hosting & login
+
+- Hosted on GitHub Pages; every push to `master` redeploys (`.github/workflows/deploy.yml`). No local server needed.
+- Repo secret `VITE_TBA_API_KEY` is used at build time.
+- Login: Firebase Auth with Google. Enable it in Firebase Console → Authentication → Sign-in method, and add the Pages domain (`neatteam1943.github.io`) under Authentication → Settings → Authorized domains.
+- Real protection is `firestore.rules` (only listed emails can read; no client writes). Edit the email list, then publish it in Firebase Console → Firestore → Rules (or `firebase deploy --only firestore:rules`).

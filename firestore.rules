@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function allowed() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          // TODO: put the allowed Google accounts here
+          'salinas@nimbleway.com'
+        ];
+    }
+    match /{document=**} {
+      allow read: if allowed();
+      allow write: if false; // edit data from the Firebase console
+    }
+  }
+}
