@@ -37,7 +37,8 @@
   animation-direction: reverse;
 }
 .strip img {
-  height: 7rem;
+  height: 9rem;
+  border-radius: 18px;
   width: auto;
   flex: none;
   user-select: none;

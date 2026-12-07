@@ -1,0 +1,69 @@
+.users-btn {
+  position: fixed;
+  top: 4px;
+  right: 36px;
+  z-index: 1000;
+  opacity: 0;
+  background: #000a;
+  color: #fff;
+  border: 0;
+  cursor: pointer;
+}
+.users-btn:hover {
+  opacity: 1;
+}
+.users-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: #000a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.users-modal {
+  background: #1b1b1f;
+  color: #fff;
+  border-radius: 12px;
+  padding: 20px;
+  width: min(520px, 92vw);
+  max-height: 80vh;
+  overflow: auto;
+}
+.users-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.users-header button {
+  background: none;
+  border: 0;
+  color: #fff;
+  cursor: pointer;
+}
+.users-modal table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.users-modal td {
+  padding: 8px 4px;
+  border-bottom: 1px solid #fff2;
+}
+.users-modal small {
+  opacity: 0.6;
+}
+.users-modal select {
+  padding: 4px;
+}
+.users-error {
+  color: #ff6b6b;
+}
+.locked-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+  background: #222;
+  color: #aaa;
+}
