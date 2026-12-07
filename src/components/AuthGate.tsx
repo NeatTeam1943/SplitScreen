@@ -7,7 +7,7 @@ import {
   type User,
 } from 'firebase/auth'
 import { auth } from '../firebase/config'
-import NimbleStrips from './NimbleStrips'
+import NeatStrips from './NeatStrips'
 import './AuthGate.css'
 
 // Cosmetic only: the real protection is firestore.rules, which enforces the same list server-side.
@@ -39,7 +39,7 @@ function AuthGate({ children }: { children: ReactNode }) {
 
   return (
     <div className="auth-gate">
-      <NimbleStrips />
+      <NeatStrips />
       <div className="auth-card">
         <h1>Split Screen</h1>
         <p>Sign in to continue</p>
