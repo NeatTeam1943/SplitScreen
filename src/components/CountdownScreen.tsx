@@ -39,7 +39,7 @@ function CountdownScreen({ theme, label, icon, items, emptyText, logo }: Props) 
           {ended ? (
             <div className="cd-clock">
               <div className="cd-days">
-                <span className="cd-days-num cd-ended">Timer ended</span>
+                <span className="cd-days-num cd-ended">{theme === 'birthday' ? 'Happy Birthday! 🎂' : 'Timer ended'}</span>
               </div>
             </div>
           ) : (
