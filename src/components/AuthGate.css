@@ -59,17 +59,18 @@
   position: relative;
   z-index: 1;
   text-align: center;
-  padding: 2.5rem 3.5rem;
+  font-size: clamp(14px, 1.15vmax, 44px); /* whole card scales with the screen */
+  padding: 2.5em 3.5em;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 20px;
+  border-radius: 1.2em;
   background: rgba(10, 10, 14, 0.55);
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
   box-shadow: 0 20px 80px rgba(0, 0, 0, 0.6);
 }
 .auth-card h1 {
-  margin: 0 0 0.25rem;
-  font-size: 2.6rem;
+  margin: 0 0 0.25em;
+  font-size: 2.6em;
   letter-spacing: -0.03em;
 }
 .auth-card p {
@@ -77,9 +78,9 @@
   color: rgba(255, 255, 255, 0.6);
 }
 .auth-card button {
-  margin-top: 1.5rem;
-  padding: 0.75rem 1.8rem;
-  font-size: 1rem;
+  margin-top: 1.5em;
+  padding: 0.75em 1.8em;
+  font-size: 1em;
   cursor: pointer;
   background: #fff;
   color: #000;
@@ -93,9 +94,9 @@
 }
 .auth-error {
   color: #f66 !important;
-  max-width: 320px;
-  font-size: 0.8rem;
-  margin-top: 1rem !important;
+  max-width: 20em;
+  font-size: 0.8em;
+  margin-top: 1em !important;
 }
 .signout-btn {
   position: fixed;
