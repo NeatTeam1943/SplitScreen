@@ -4,41 +4,33 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(ellipse at center, #0d0d14 0%, #000 70%);
+  background: #0020d6;
   color: #fff;
   overflow: hidden;
 }
 
 /* animated strips */
 .strips {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 95%);
-}
-.strips-tilt {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 220vmax;
-  transform: translate(-50%, -50%) rotate(-18deg);
-  display: flex;
-  flex-direction: column;
-  gap: 1.6rem;
 }
 .strip {
   display: flex;
-  gap: 4rem;
+  gap: 7rem;
   width: max-content;
   animation: slide linear infinite;
 }
 .strip.rev {
+  margin-left: -6rem;
   animation-direction: reverse;
 }
 .strip img {
-  height: 9rem;
-  border-radius: 18px;
+  height: 8rem;
   width: auto;
   flex: none;
   user-select: none;
