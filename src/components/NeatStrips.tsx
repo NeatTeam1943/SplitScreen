@@ -12,7 +12,7 @@ function NeatStrips() {
           <div
             key={r}
             className={`strip ${r % 2 ? "rev" : ""}`}
-            style={{ animationDuration: `${75 + (r % 5) * 17}s` }}
+            style={{ animationDuration: `${220 + (r % 5) * 45}s` }}
           >
             {Array.from({ length: COPIES * 2 }, (_, i) => (
               <img key={i} src={src} alt="" draggable={false} />
