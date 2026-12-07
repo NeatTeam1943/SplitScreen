@@ -1,5 +1,5 @@
-const ROWS = 30;
-const COPIES = 50;
+const ROWS = 44;
+const COPIES = 44;
 
 // Animated background: the NeatTeam logo pattern (rivet-gun silhouettes on blue) as rows
 // that slide sideways in alternating directions.
@@ -12,7 +12,7 @@ function NeatStrips() {
           <div
             key={r}
             className={`strip ${r % 2 ? "rev" : ""}`}
-            style={{ animationDuration: `${900 + (r % 5) * 150}s` }}
+            style={{ animationDuration: '600s' }}
           >
             {Array.from({ length: COPIES * 2 }, (_, i) => (
               <img key={i} src={src} alt="" draggable={false} />
