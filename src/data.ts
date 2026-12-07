@@ -1,0 +1,113 @@
+import { useEffect, useState } from 'react'
+import { collection, onSnapshot } from 'firebase/firestore'
+import { db } from './firebase/config'
+
+export type Board = 'frc' | 'ftc'
+
+export interface TimerEvent {
+  id: string
+  board: Board
+  title: string
+  date: string // ISO instant
+  holdHours?: number // keep on screen this long after the date (default 2)
+}
+
+export interface Birthday {
+  id: string
+  name: string
+  date: string // "MM-DD" or "YYYY-MM-DD"
+}
+
+export function useCollection<T>(name: string, enabled = true) {
+  const [rows, setRows] = useState<T[]>([])
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    if (!enabled) return
+    return onSnapshot(
+      collection(db, name),
+      (snap) => setRows(snap.docs.map((d) => ({ ...d.data(), id: d.id }) as T)),
+      (e) => setError(e.message),
+    )
+  }, [name, enabled])
+  return { rows, error }
+}
+
+export interface Upcoming {
+  id: string
+  title: string
+  target: Date
+  /** How long after the target it stays on screen showing "ended". */
+  holdMs: number
+}
+
+export const DEFAULT_HOLD_HOURS = 2
+const HOUR_MS = 60 * 60 * 1000
+const holdToMs = (h: unknown) => (typeof h === 'number' && isFinite(h) && h >= 0 ? h : DEFAULT_HOLD_HOURS) * HOUR_MS
+
+/** Global "keep after" (hours) for birthdays, stored in settings/birthdays. */
+export interface Settings {
+  id: string
+  holdHours?: number
+}
+export const birthdayHoldHours = (rows: Settings[]) => {
+  const h = rows.find((r) => r.id === 'birthdays')?.holdHours
+  return typeof h === 'number' && h >= 0 ? h : DEFAULT_HOLD_HOURS
+}
+
+/** Events that haven't happened yet (or ended within their hold window), soonest first. */
+export function upcomingEvents(events: TimerEvent[], board: Board, now: Date): Upcoming[] {
+  return events
+    .filter((e) => e.board === board)
+    .map((e) => ({ id: e.id, title: e.title, target: new Date(e.date), holdMs: holdToMs(e.holdHours) }))
+    .filter((e) => !isNaN(e.target.getTime()) && e.target.getTime() > now.getTime() - e.holdMs)
+    .sort((a, b) => a.target.getTime() - b.target.getTime())
+}
+
+const parseMD = (s: string): [number, number] | null => {
+  const p = s.split('-').map(Number)
+  const [m, d] = p.length === 2 ? p : [p[1], p[2]]
+  return m >= 1 && m <= 12 && d >= 1 && d <= 31 ? [m - 1, d] : null
+}
+
+/** Next occurrence of each birthday; people sharing a day are merged into one entry. */
+export function upcomingBirthdays(birthdays: Birthday[], now: Date, holdHours = DEFAULT_HOLD_HOURS): Upcoming[] {
+  const holdMs = holdHours * HOUR_MS
+  const byTarget = new Map<number, string[]>()
+  for (const b of birthdays) {
+    const md = parseMD(b.date ?? '')
+    if (!md) continue
+    let t = new Date(now.getFullYear(), md[0], md[1])
+    if (t.getTime() + holdMs <= now.getTime()) t = new Date(now.getFullYear() + 1, md[0], md[1])
+    byTarget.set(t.getTime(), [...(byTarget.get(t.getTime()) ?? []), b.name])
+  }
+  return [...byTarget.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([t, names]) => ({ id: String(t), title: joinNames(names), target: new Date(t), holdMs }))
+}
+
+/** "A", "A & B", "A, B & C" — sorted so the order doesn't flip between loads. */
+function joinNames(names: string[]) {
+  const n = [...names].sort((a, b) => a.localeCompare(b))
+  return n.length < 3 ? n.join(' & ') : `${n.slice(0, -1).join(', ')} & ${n[n.length - 1]}`
+}
+
+export function useNow(intervalMs = 1000) {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const i = setInterval(() => setNow(new Date()), intervalMs)
+    return () => clearInterval(i)
+  }, [intervalMs])
+  return now
+}
+
+export const pad = (n: number) => String(n).padStart(2, '0')
+
+export function splitDiff(ms: number) {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  return {
+    days: Math.floor(s / 86400),
+    hours: Math.floor((s % 86400) / 3600),
+    minutes: Math.floor((s % 3600) / 60),
+    seconds: s % 60,
+  }
+}

@@ -1,42 +1,56 @@
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    function signedIn() {
-      return request.auth != null && request.auth.token.email_verified == true;
-    }
-    function userDoc() {
-      return /databases/$(database)/documents/users/$(request.auth.uid);
-    }
-    function isMentor() {
-      return signedIn() && exists(userDoc()) && get(userDoc()).data.role == 'mentor';
-    }
-    function isTeam() {
-      return signedIn() && exists(userDoc())
-        && get(userDoc()).data.role in ['teammember', 'mentor'];
-    }
-
-    // Roles: none (everything but birthdays), teammember (+ birthdays), mentor (+ manage users)
-    match /users/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || isMentor());
-      // First sign-in: users create their own doc with role 'none'.
-      // The founding mentor account bootstraps itself as mentor.
-      allow create: if signedIn() && request.auth.uid == uid
-        && (request.resource.data.role == 'none'
-            || (request.resource.data.role == 'mentor'
-                && request.auth.token.email == 'salinas@nimbleway.com'));
-      allow update: if isMentor()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
-        && request.resource.data.role in ['none', 'teammember', 'mentor'];
-    }
-
-    match /birthdays/{id} {
-      allow read: if isTeam();
-      allow write: if false; // edit from the Firebase console
-    }
-
-    match /{document=**} {
-      allow read: if signedIn();
-      allow write: if false; // edit data from the Firebase console
+  rules_version = '2';
+  service cloud.firestore {
+    match /databases/{database}/documents {
+      function signedIn() {
+        return request.auth != null && request.auth.token.email_verified == true;
+      }
+      function userDoc() {
+        return /databases/$(database)/documents/users/$(request.auth.uid);
+      }
+      function isMentor() {
+        return signedIn() && exists(userDoc()) && get(userDoc()).data.role == 'mentor';
+      }
+      function isTeam() {
+        return signedIn() && exists(userDoc())
+          && get(userDoc()).data.role in ['teammember', 'mentor'];
+      }
+  
+      // Roles: none (everything but birthdays), teammember (+ birthdays), mentor (+ manage users)
+      match /users/{uid} {
+        allow read: if signedIn() && (request.auth.uid == uid || isMentor());
+        // First sign-in: users create their own doc with role 'none'.
+        // The founding mentor account bootstraps itself as mentor.
+        allow create: if signedIn() && request.auth.uid == uid
+          && (request.resource.data.role == 'none'
+              || (request.resource.data.role == 'mentor'
+                  && request.auth.token.email == 'salinas@nimbleway.com'));
+        allow update: if isMentor()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+          && request.resource.data.role in ['none', 'teammember', 'mentor'];
+      }
+  
+      match /birthdays/{id} {
+        allow read: if isTeam();
+        allow write: if isMentor(); // edited from the in-app editor
+      }
+  
+      // Everything else the app reads. Listed explicitly: a catch-all read rule
+      // would also expose birthdays and users, since matching rules are OR'd.
+      match /events/{id} {
+        allow read: if signedIn();
+        allow write: if isMentor();
+      }
+      match /settings/{id} {
+        allow read: if isTeam();
+        allow write: if isMentor();
+      }
+      match /timers/{id} {
+        allow read: if signedIn();
+        allow write: if false;
+      }
+      match /stream/{id} {
+        allow read: if signedIn();
+        allow write: if isMentor(); // chosen from the Stream tab in the admin panel
+      }
     }
   }
-}

@@ -1,0 +1,55 @@
+.data-btn { right: 68px; }
+
+.dm-tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+.dm-tabs button {
+  flex: 1;
+  padding: 12px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #cfd3de;
+  background: rgba(255, 255, 255, 0.06);
+  border: 0;
+  border-radius: 12px;
+}
+.dm-tabs button.active { background: #3b5bff; color: #fff; }
+
+.dm-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+.dm-row { display: flex; gap: 10px; align-items: center; }
+.dm-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  font-size: 18px;
+  color: #f2f4f8;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  color-scheme: dark;
+}
+.dm-row input[dir='ltr'] { flex: 0 0 auto; width: 11em; text-align: center; font-variant-numeric: tabular-nums; }
+.dm-hold { display: flex; align-items: center; gap: 8px; color: #aab; white-space: nowrap; }
+.dm-hold input,
+.dm-row .dm-hold input[dir='ltr'] {
+  flex: 0 0 auto;
+  width: 4.5em;
+  padding: 12px 8px;
+  font-size: 18px;
+  text-align: center;
+  color: #f2f4f8;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  color-scheme: dark;
+}
+.dm-global { margin-bottom: 18px; }
+.dm-del { background: rgba(255, 80, 80, 0.15); border: 0; border-radius: 10px; padding: 12px 14px; }
+.dm-add {
+  width: 100%;
+  padding: 14px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+  background: #3b5bff;
+  border: 0;
+  border-radius: 12px;
+}

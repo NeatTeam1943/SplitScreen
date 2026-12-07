@@ -11,14 +11,21 @@ interface UserRow {
   role: Role
 }
 
+const initials = (u: UserRow) =>
+  (u.name || u.email || '?')
+    .split(/[\s@.]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('')
+
 // Mentor-only panel: lists every user and lets the mentor change their role.
 function UserManager() {
-  const [open, setOpen] = useState(false)
   const [users, setUsers] = useState<UserRow[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!open) return
     return onSnapshot(
       collection(db, 'users'),
       (snap) => {
@@ -28,58 +35,59 @@ function UserManager() {
       },
       (e) => setError(e.message),
     )
-  }, [open])
+  }, [])
 
   const changeRole = async (uid: string, role: Role) => {
     setError(null)
+    setSaving(uid)
     try {
       await updateDoc(doc(db, 'users', uid), { role })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to change role')
+    } finally {
+      setSaving(null)
     }
   }
 
   return (
     <>
-      <button className="users-btn" onClick={() => setOpen(true)} title="Manage users">
-        👥
-      </button>
-      {open && (
-        <div className="users-overlay" onClick={() => setOpen(false)}>
-          <div className="users-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="users-header">
-              <h2>Users</h2>
-              <button onClick={() => setOpen(false)}>✕</button>
+    {error && <p className="users-error">{error}</p>}
+
+    <div className="users-list">
+      {users.map((u) => {
+        const isMe = u.uid === auth.currentUser?.uid
+        return (
+          <div className="user-row" key={u.uid}>
+            <div className={`user-avatar role-${u.role}`}>{initials(u)}</div>
+            <div className="user-info">
+              <div className="user-name">
+                {u.name || '—'}
+                {isMe && <span className="user-you">you</span>}
+              </div>
+              <div className="user-email">{u.email}</div>
             </div>
-            {error && <p className="users-error">{error}</p>}
-            <table>
-              <tbody>
-                {users.map((u) => (
-                  <tr key={u.uid}>
-                    <td>
-                      <div>{u.name || '—'}</div>
-                      <small>{u.email}</small>
-                    </td>
-                    <td>
-                      <select
-                        value={u.role}
-                        disabled={u.uid === auth.currentUser?.uid}
-                        onChange={(e) => changeRole(u.uid, e.target.value as Role)}
-                      >
-                        {ROLES.map((r) => (
-                          <option key={r} value={r}>
-                            {ROLE_LABELS[r]}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <select
+              className={`role-select role-${u.role}`}
+              value={u.role}
+              disabled={isMe || saving === u.uid}
+              onChange={(e) => changeRole(u.uid, e.target.value as Role)}
+            >
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                </option>
+              ))}
+            </select>
           </div>
-        </div>
-      )}
+        )
+      })}
+    </div>
+
+    <div className="users-legend">
+      <span><b>Nothing</b> – all but birthdays</span>
+      <span><b>Team member</b> – + birthdays</span>
+      <span><b>Mentor</b> – + manage users</span>
+    </div>
     </>
   )
 }
