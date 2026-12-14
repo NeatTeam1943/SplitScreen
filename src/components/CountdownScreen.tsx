@@ -11,8 +11,20 @@ interface Props {
   logo?: string // background pattern image in /public
 }
 
-const fmtDate = (d: Date) =>
-  d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+const fmtDate = (d: Date, showTime = false) => {
+  const datePart = d.toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+  if (!showTime) return datePart
+  const timePart = d.toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  return `${datePart} · ${timePart}`
+}
 
 function CountdownScreen({ theme, label, icon, items, emptyText, logo }: Props) {
   const now = useNow()
@@ -34,12 +46,14 @@ function CountdownScreen({ theme, label, icon, items, emptyText, logo }: Props) 
         <>
           <div className="cd-head">
             <div className="cd-title" dir="auto">{next.title}</div>
-            <div className="cd-date">{fmtDate(next.target)}</div>
+            <div className="cd-date">{fmtDate(next.target, theme !== 'birthday')}</div>
           </div>
           {ended ? (
             <div className="cd-clock">
               <div className="cd-days">
-                <span className="cd-days-num cd-ended">{theme === 'birthday' ? 'Happy Birthday! 🎂' : 'Timer ended'}</span>
+                <span className="cd-days-num cd-ended">
+                  {theme === 'birthday' ? 'Happy Birthday! 🎂' : 'Timer ended'}
+                </span>
               </div>
             </div>
           ) : (
@@ -53,15 +67,18 @@ function CountdownScreen({ theme, label, icon, items, emptyText, logo }: Props) 
           )}
           {rest.length > 0 && (
             <ul className="cd-list">
-              {rest.slice(0, 3).map((r) => (
-                <li key={r.id}>
-                  <span className="cd-li-title" dir="auto">{r.title}</span>
-                  <span className="cd-li-when">
-                    {fmtDate(r.target)}
-                    <span className="cd-li-days">{splitDiff(r.target.getTime() - now.getTime()).days}d</span>
-                  </span>
-                </li>
-              ))}
+              {rest.slice(0, 3).map((r) => {
+                const daysLeft = splitDiff(r.target.getTime() - now.getTime()).days
+                return (
+                  <li key={r.id}>
+                    <span className="cd-li-title" dir="auto">{r.title}</span>
+                    <span className="cd-li-when">
+                      <span>{fmtDate(r.target)}</span>
+                      <span className="cd-li-days">{daysLeft === 0 ? 'Today' : `${daysLeft}d`}</span>
+                    </span>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </>
