@@ -19,7 +19,7 @@
 .cd > :not(.strips) { position: relative; z-index: 1; }
 .cd-frc { background: #0020d6; --accent: #ffd54a; --panel: rgba(0, 8, 70, 0.82); }
 .cd-ftc { background: #d32f2f; --accent: #ffe14d; --panel: rgba(70, 0, 0, 0.8); }
-.cd-birthday { background: #b0236b; --accent: #fff3b0; --panel: rgba(70, 0, 40, 0.8); }
+.cd-birthday { background: #b0236b; --accent: #fff3b0; --panel: rgba(70, 0, 40, 0.85); }
 
 /* Label pill */
 .cd-label {
@@ -69,6 +69,7 @@
   font-weight: 800;
   color: #f8fafc;
   letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 /* Clock panel */
@@ -130,7 +131,7 @@
   flex: 1 1 0;
   min-width: 0;
   font-weight: 800;
-  text-align: start;
+  text-align: left;
   unicode-bidi: plaintext;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -151,6 +152,15 @@
   font-weight: 900;
   padding: 0.2em 0.65em;
   border-radius: 999px;
+}
+
+/* Birthdays list: Hebrew names on the right, dates & days on the left */
+.cd-birthday .cd-list li,
+.cd-birthday .cd-li-when {
+  flex-direction: row-reverse;
+}
+.cd-birthday .cd-li-title {
+  text-align: right;
 }
 
 .cd-empty {
@@ -191,17 +201,34 @@
     justify-self: start;
     align-items: flex-start;
     text-align: start;
-    padding: 2.2cqh 2.5cqw;
+    padding: 2.2cqh 2.2cqw;
     border-radius: 3.5cqh;
   }
   .cd-title { font-size: min(19cqh, 8.5cqw); -webkit-line-clamp: 3; }
-  .cd-date { font-size: min(8.5cqh, 4.4cqw); }
+  .cd-date { font-size: min(7.8cqh, 3.5cqw); }
   .cd-clock {
     grid-column: 2;
     grid-row: 2;
     padding: 2.5cqh 2.8cqw;
     border-radius: 4cqh;
   }
+
+  /* Birthdays (Hebrew): clock on the left, name + date on the right */
+  .cd-birthday {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .cd-birthday .cd-clock {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .cd-birthday .cd-head {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    align-items: flex-end;
+    text-align: right;
+  }
+
   .cd-days-num { font-size: min(35cqh, 15cqw); }
   .cd-ended { font-size: min(19cqh, 7.5cqw); }
   .cd-days-unit { font-size: min(11.5cqh, 4.8cqw); }
@@ -218,4 +245,29 @@
     padding: 3cqh 3.5cqw;
     border-radius: 3.5cqh;
   }
+
+  /* Compact vertical scale when upcoming rows exist so nothing overlaps */
+  .cd:has(.cd-list) {
+    padding: 1.8cqh 2.5cqw;
+    row-gap: 1.2cqh;
+  }
+  .cd:has(.cd-list) .cd-label {
+    font-size: min(5cqh, 2.8cqw);
+    padding: 0.7cqh 2.4cqw;
+  }
+  .cd:has(.cd-list) .cd-head {
+    width: 100%;
+    padding: 2cqh 2.5cqw;
+  }
+  .cd:has(.cd-list) .cd-title { font-size: min(18cqh, 8.5cqw); }
+  .cd:has(.cd-list) .cd-date { font-size: min(7.5cqh, 3.5cqw); }
+  .cd:has(.cd-list) .cd-clock {
+    padding: 1.5cqh 2.4cqw;
+    gap: 0.4cqh;
+  }
+  .cd:has(.cd-list) .cd-days-num { font-size: min(23cqh, 11cqw); }
+  .cd:has(.cd-list) .cd-days-unit { font-size: min(8.5cqh, 3.8cqw); }
+  .cd:has(.cd-list) .cd-hms { font-size: min(12.5cqh, 5.8cqw); }
+  .cd:has(.cd-list) .cd-list { font-size: min(5.4cqh, 2.9cqw); gap: 0.7cqh; }
+  .cd:has(.cd-list) .cd-list li { padding: 0.7cqh 1.8cqw; }
 }
