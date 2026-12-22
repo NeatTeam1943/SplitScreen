@@ -180,3 +180,23 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 640, height: 360 }
     }
     await page.close()
   })
+
+test('losing the connection does not make saved rows look deleted', async () => {
+  const page = await openAdmin()
+  await row(page, 'e1').locator('.dm-title').fill('Edited')
+  await page.evaluate(() => window.__fake.setOffline(true))
+  await page.locator('.admin-side nav button', { hasText: 'FTC' }).click() // subscribes again, and only gets the empty cache
+  await page.locator('.admin-side nav button', { hasText: 'FRC' }).click()
+  await page.getByText('waiting for the connection').waitFor()
+  assert.equal(await page.getByText('Someone else deleted').count(), 0)
+  assert.equal(await page.getByText('Nothing here yet').count(), 0)
+  assert.equal(await page.locator('.dm-upload input').isDisabled(), true, 'no upload while duplicates cannot be detected')
+  assert.equal(await row(page, 'e1').locator('.dm-title').inputValue(), 'Edited')
+  await page.evaluate(() => window.__fake.setOffline(false))
+  await row(page, 'e2').waitFor()
+  assert.equal(await page.locator('.dm-upload input').isEnabled(), true)
+  await row(page, 'e1').getByRole('button', { name: /Save/ }).click()
+  await page.locator('.draft').waitFor({ state: 'detached' })
+  assert.deepEqual(await writes(page), [{ op: 'update', path: 'events/e1', data: { title: 'Edited' } }])
+  await page.close()
+})

@@ -23,3 +23,11 @@ test('birthdays', () => {
   assert.equal(bdayFromIsraeli('31/04'), '')
   assert.equal(bdayToIsraeli('2009-03-15'), '15/03')
 })
+test('a time skipped by the clock change is refused, not silently moved', () => {
+  const old = process.env.TZ
+  process.env.TZ = 'Asia/Jerusalem'
+  assert.equal(fromIsraeli('26/03/2027 02:30'), '')
+  assert.equal(fromIsraeli('26/03/2027 03:30'), '2027-03-26T00:30:00.000Z')
+  if (old === undefined) delete process.env.TZ
+  else process.env.TZ = old
+})

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { collection, onSnapshot } from 'firebase/firestore'
+import { collection, onSnapshot, type Firestore } from 'firebase/firestore'
 import { loadErrorMessage } from './authErrors'
+import { DEFAULT_HOLD_HOURS } from './dates'
 import { db, publicDb } from './firebase/config'
 import { useSession } from './roles'
 
@@ -23,6 +24,25 @@ export interface Birthday {
 const NO_ROWS: never[] = []
 
 /**
+ * Live rows of a collection, starting with the server's first answer. Without a connection Firestore
+ * first reports an empty collection from its cache; taken at face value that reads as "nothing
+ * planned" on the screens and "somebody deleted this row" in the editor.
+ */
+export function watchRows<T>(from: Firestore, name: string, onRows: (rows: T[]) => void, onError: (e: Error) => void) {
+  let answered = false
+  // Metadata changes are needed to hear that a collection really is empty.
+  return onSnapshot(
+    collection(from, name),
+    { includeMetadataChanges: true },
+    (snap) => {
+      answered ||= !snap.metadata.fromCache
+      if (answered) onRows(snap.docs.map((d) => ({ ...d.data(), id: d.id }) as T))
+    },
+    onError,
+  )
+}
+
+/**
  * Live rows of a collection. Firestore ends a listener for good once it is refused, so this
  * subscribes again whenever the signed-in user changes, and never returns rows (or an error)
  * that belonged to another user. The timers' dates are public, so those stay up meanwhile.
@@ -32,9 +52,10 @@ export function useCollection<T>(name: string, enabled = true) {
   const [state, setState] = useState<{ name: string; uid: string | null; rows: T[]; error: string | null } | null>(null)
   useEffect(() => {
     if (!enabled) return
-    return onSnapshot(
-      collection(db, name),
-      (snap) => setState({ name, uid, rows: snap.docs.map((d) => ({ ...d.data(), id: d.id }) as T), error: null }),
+    return watchRows<T>(
+      db,
+      name,
+      (rows) => setState({ name, uid, rows, error: null }),
       (e) => setState({ name, uid, rows: [], error: loadErrorMessage(e, uid !== null) }),
     )
   }, [name, enabled, uid])
@@ -47,20 +68,31 @@ export function useCollection<T>(name: string, enabled = true) {
 /**
  * Dates for the two public timers. Read as a signed-out visitor, so they never wait for sign-in.
  * If that is refused (e.g. the current firestore.rules are not published yet), read them as the
- * signed-in user instead.
+ * signed-in user instead, and keep trying, so an unattended display recovers by itself.
  */
 export function useTimerEvents() {
   const [rows, setRows] = useState<TimerEvent[] | null>(null)
   const [failed, setFailed] = useState(false)
-  useEffect(
-    () =>
-      onSnapshot(
-        collection(publicDb, 'events'),
-        (snap) => setRows(snap.docs.map((d) => ({ ...d.data(), id: d.id }) as TimerEvent)),
-        () => setFailed(true),
-      ),
-    [],
-  )
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let retry: number | undefined
+    const stop = watchRows<TimerEvent>(
+      publicDb,
+      'events',
+      (r) => {
+        setRows(r)
+        setFailed(false)
+      },
+      () => {
+        setFailed(true)
+        retry = window.setTimeout(() => setAttempt((n) => n + 1), 60_000)
+      },
+    )
+    return () => {
+      stop()
+      clearTimeout(retry)
+    }
+  }, [attempt])
   const own = useCollection<TimerEvent>('events', failed)
   return failed ? own : { rows: rows ?? NO_ROWS, error: null, loading: rows === null }
 }
@@ -73,7 +105,7 @@ export interface Upcoming {
   holdMs: number
 }
 
-export const DEFAULT_HOLD_HOURS = 2
+export { DEFAULT_HOLD_HOURS }
 const HOUR_MS = 60 * 60 * 1000
 const holdToMs = (h: unknown) => (typeof h === 'number' && isFinite(h) && h >= 0 ? h : DEFAULT_HOLD_HOURS) * HOUR_MS
 

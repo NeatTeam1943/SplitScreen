@@ -2,7 +2,7 @@ import { birthdayHoldHours, upcomingBirthdays, useCollection, useNow, type Birth
 import CountdownScreen from './CountdownScreen'
 
 function Screen3() {
-  const { rows, error } = useCollection<Birthday>('birthdays')
+  const { rows, error, loading } = useCollection<Birthday>('birthdays')
   const settings = useCollection<Settings>('settings')
   const items = upcomingBirthdays(rows, useNow(60000), birthdayHoldHours(settings.rows))
   return (
@@ -11,7 +11,7 @@ function Screen3() {
       icon="🎂"
       label="Birthdays"
       items={items}
-      emptyText={error ?? 'No birthdays yet'}
+      emptyText={error ?? (loading ? 'Loading…' : 'No birthdays yet')}
     />
   )
 }

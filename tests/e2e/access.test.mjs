@@ -251,3 +251,21 @@ test('install button appears when the browser offers it and opens its dialog', o
   assert.equal(await page.evaluate(() => window.__prompted), true)
   assert.equal(await btn(page, 'Install app').count(), 0)
 }))
+
+test('opened without a connection: says loading, not "no dates", then recovers', on({ offline: true }, undefined, async (page) => {
+  await page.locator('.cd-ftc').getByText('Loading…').waitFor()
+  assert.equal(await page.getByText(/No upcoming/).count(), 0)
+  await page.evaluate(() => window.__fake.setOffline(false))
+  await timersShown(page)
+}))
+
+test('really no dates: says so', on({ docs: { events: {} } }, undefined, (page) => visible(page, 'No upcoming FTC dates')))
+
+test('rules published while a signed-out display is open: it recovers by itself', on({ legacyRules: true }, undefined, async (page) => {
+  await page.clock.install()
+  await page.reload()
+  await visible(page, 'Sign in with the button at the top to see this')
+  await page.evaluate(() => { window.__fake.legacyRules = false })
+  await page.clock.fastForward(61_000)
+  await timersShown(page)
+}))

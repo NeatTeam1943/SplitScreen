@@ -3,10 +3,13 @@
 
 const p2 = (n: number) => String(n).padStart(2, '0')
 
-/** Real calendar date + time in the device's time zone, or null (rejects 31/02, 25:00, …). */
+/** Hours a finished date stays on screen when nothing else is set. */
+export const DEFAULT_HOLD_HOURS = 2
+
+/** Real calendar date + time in the device's time zone, or null (rejects 31/02, 25:00 and times skipped by a clock change). */
 export function localDate(y: number, mo: number, d: number, h = 0, mi = 0): Date | null {
   const date = new Date(y, mo - 1, d, h, mi)
-  const ok = date.getFullYear() === y && date.getMonth() === mo - 1 && date.getDate() === d && h >= 0 && h < 24 && mi >= 0 && mi < 60
+  const ok = date.getFullYear() === y && date.getMonth() === mo - 1 && date.getDate() === d && date.getHours() === h && date.getMinutes() === mi
   return ok ? date : null
 }
 

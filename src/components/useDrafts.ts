@@ -12,9 +12,9 @@ export function useDrafts() {
   const patch = (id: string, p: Partial<Draft>) => setDrafts((ds) => ds.map((d) => (d.id === id ? { ...d, ...p } : d)))
   const discard = (ids: string[]) => setDrafts((ds) => ds.filter((d) => !ids.includes(d.id)))
 
-  const save = async (d: Draft) => {
+  const save = async (d: Draft, live?: Values) => {
     if (d.saving) return
-    const result = toWrite(d)
+    const result = toWrite(d, live)
     if ('error' in result) return patch(d.id, { error: result.error })
     if (!Object.keys(result.data).length) return discard([d.id]) // typed back to what it was
     patch(d.id, { saving: true, error: undefined })

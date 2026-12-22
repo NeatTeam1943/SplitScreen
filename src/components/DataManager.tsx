@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { collection, deleteDoc, doc, onSnapshot, setDoc } from 'firebase/firestore'
+import { deleteDoc, doc, setDoc } from 'firebase/firestore'
 import { db } from '../firebase/config'
-import { birthdayHoldHours, DEFAULT_HOLD_HOURS, useCollection, useNow, type Birthday, type Settings, type TimerEvent } from '../data'
+import { birthdayHoldHours, DEFAULT_HOLD_HOURS, useCollection, useNow, watchRows, type Birthday, type Settings, type TimerEvent } from '../data'
 import { hebrewDate, nextBirthday } from '../dates'
 import { birthdayValues, eventValues, parseDate, shown, type DataTab, type Draft, type Field, type Values } from '../drafts'
 import { planImport, type ImportPlan } from '../importDates'
@@ -19,19 +19,11 @@ export type ImportReport = { file: string } & (
 const TAB_NAMES: Record<DataTab, string> = { frc: 'FRC', ftc: 'FTC', birthdays: 'Birthdays' }
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-/** Like useCollection, but null until the first snapshot: "not loaded" must not look like "deleted" or "no duplicates". */
+/** Like useCollection, but null until the server answered: "not loaded" must not look like "deleted" or "no duplicates". */
 function useLive<T>(name: string) {
   const [rows, setRows] = useState<T[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  useEffect(
-    () =>
-      onSnapshot(
-        collection(db, name),
-        (snap) => setRows(snap.docs.map((d) => ({ ...d.data(), id: d.id }) as T)),
-        (e) => setError(e.message),
-      ),
-    [name],
-  )
+  useEffect(() => watchRows<T>(db, name, setRows, (e) => setError(e.message)), [name])
   return { rows, error }
 }
 
@@ -147,6 +139,16 @@ function ReportView({ report, onClose }: { report: ImportReport; onClose: () => 
           {report.plan.duplicates > 0 && <p>{plural(report.plan.duplicates, 'duplicate')} skipped.</p>}
           {report.plan.noTime > 0 && <p>{plural(report.plan.noTime, 'event')} had no time and will use 00:00.</p>}
           {report.plan.past > 0 && <p>{plural(report.plan.past, 'event is', 'events are')} already in the past.</p>}
+          {report.plan.ignored.length > 0 && (
+            <p>
+              Columns not recognised, so not used: {report.plan.ignored.map((h, i) => (
+                <span key={i}>
+                  {i > 0 && ', '}“<bdi>{h}</bdi>”
+                </span>
+              ))}
+              . Check the types and times below.
+            </p>
+          )}
           {report.otherSheets.length > 0 && (
             <p>
               Only the sheet “<bdi>{report.sheet}</bdi>” was read, not {report.otherSheets.map((s) => `“${s}”`).join(', ')}.
@@ -266,7 +268,7 @@ function DataManager({ tab, drafts: store, report, setReport }: { tab: DataTab; 
         if (!draft) reveal.current = { id, focus: false }
         store.edit(id, tab, live.get(id), field, text)
       }}
-      onSave={store.save}
+      onSave={(d) => store.save(d, live.get(id))}
       onCancel={() => store.discard([id])}
       onDelete={() => run(() => deleteDoc(rowDoc(tab, id)).then(() => store.discard([id])))}
     />
@@ -308,6 +310,7 @@ function DataManager({ tab, drafts: store, report, setReport }: { tab: DataTab; 
       )}
 
       <div className="dm-list" ref={list}>
+        {!loaded && !err && <p className="users-sub">Loading… (waiting for the connection)</p>}
         {loaded && !live.size && !drafts.length && <p className="users-sub">Nothing here yet.</p>}
         {rows}
       </div>
@@ -324,7 +327,7 @@ function DataManager({ tab, drafts: store, report, setReport }: { tab: DataTab; 
       <div className="dm-bar">
         {drafts.length > 1 && (
           <>
-            <button type="button" className="dm-saveall" onClick={() => drafts.forEach((d) => (d.isNew || live.has(d.id)) && store.save(d))}>
+            <button type="button" className="dm-saveall" onClick={() => drafts.forEach((d) => (d.isNew || live.has(d.id)) && store.save(d, live.get(d.id)))}>
               ✓ Save all ({drafts.length})
             </button>
             <ConfirmButton

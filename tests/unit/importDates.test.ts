@@ -80,3 +80,17 @@ test('duplicates, missing time, past events and the row limit', () => {
   assert.throws(() => plan([['name', 'date'], ...rows]), /limit is 1000/)
   assert.equal(plan([['name', 'date'], ...rows.slice(1)]).rows.length, 1000)
 })
+test('columns that are not used are reported; common longer headers are understood', () => {
+  const p = plan([['שם', 'סוג אירוע', 'תאריך', 'שעת התחלה', 'מיקום'], ['Cup', 'FTC', '05/03/2031', '18:30', 'Haifa']])
+  assert.deepEqual([p.rows[0].tab, p.rows[0].date], ['ftc', '05/03/2031 18:30'])
+  assert.deepEqual(p.ignored, ['מיקום'])
+})
+test('events uploaded on the Birthdays tab are not turned into birthdays', () => {
+  const p = plan([['name', 'date', 'time', 'hold', 'type'], ['a', '1/2/2009', '18:30'], ['b', '1/2/2031'], ['c', '1/2', undefined, 3], ['ok', '1/2/2009'], ['said so', '1/2/2031', undefined, undefined, 'birthday']], 'birthdays')
+  assert.deepEqual(p.rows.map((r) => r.title), ['ok', 'said so'])
+  assert.deepEqual(p.errors.map((e) => /looks like an event/.test(e.message)), [true, true, true])
+})
+test('a blank hold and the default hold are the same row', () => {
+  const p = plan([['name', 'date', 'hold'], ['Cup', '1/2/2031'], ['Cup', '1/2/2031', 2]])
+  assert.deepEqual([p.rows.length, p.duplicates, p.errors.length], [1, 1, 0])
+})

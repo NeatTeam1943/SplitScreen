@@ -46,3 +46,8 @@ test('next birthday: today counts, past rolls over, 29 Feb', () => {
   assert.deepEqual(nextBirthday('02-29', now), new Date(2027, 2, 1))
   assert.equal(nextBirthday('', now), null)
 })
+test('typing the old text back over somebody else\'s change does replace it', () => {
+  const d = touch('title', 'Alpha', touch('title', 'x'))[0]
+  assert.deepEqual(toWrite(d, { ...live, title: 'Theirs' }), { data: { title: 'Alpha' } })
+  assert.deepEqual(toWrite(touch('title', 'Same')[0], { ...live, title: 'Same' }), { data: {} })
+})

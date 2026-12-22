@@ -21,12 +21,15 @@ const docSnap = (col: string, id: string) => {
   return { id, exists: () => !!d, data: () => (d ? { ...d } : undefined) }
 }
 const snap = (r: Ref) =>
-  r.id ? docSnap(r.col, r.id) : { docs: Object.keys(state.docs[r.col] ?? {}).map((id) => docSnap(r.col, id)) }
+  r.id ? docSnap(r.col, r.id) : { docs: state.offline ? [] : Object.keys(state.docs[r.col] ?? {}).map((id) => docSnap(r.col, id)), metadata: { fromCache: state.offline } }
 
 const roleFailure = (ref: Ref) =>
   ref.col === 'users' && ref.id && state.roleError ? Object.assign(new Error('failed'), { code: state.roleError }) : null
 
-export const onSnapshot = (ref: Ref, next: (s: never) => void, err?: (e: Error) => void) => {
+type Next = (s: never) => void
+type Err = (e: Error) => void
+export const onSnapshot = (ref: Ref, ...args: [Next, Err?] | [object, Next, Err?]) => {
+  const [next, err] = (typeof args[0] === 'function' ? args : args.slice(1)) as [Next, Err?]
   const failure = roleFailure(ref)
   if (failure) {
     queueMicrotask(() => err?.(failure))
@@ -60,7 +63,12 @@ const write = async (op: string, ref: Ref, data?: Data, merge = false) => {
   notify(ref)
 }
 const notify = (ref: Ref) =>
-  subs.forEach((s) => s.ref.col === ref.col && (!s.ref.id || s.ref.id === ref.id) && s.next(snap(s.ref)))
+  !state.offline && subs.forEach((s) => s.ref.col === ref.col && (!s.ref.id || s.ref.id === ref.id) && s.next(snap(s.ref)))
+// Offline, new listeners get an empty cached snapshot, as from the real SDK; existing ones just stay quiet.
+state.setOffline = (offline) => {
+  state.offline = offline
+  if (!offline) subs.forEach((s) => s.next(snap(s.ref)))
+}
 state.remote = (col, id, data) => {
   if (data) (state.docs[col] ??= {})[id] = data
   else delete state.docs[col]?.[id]

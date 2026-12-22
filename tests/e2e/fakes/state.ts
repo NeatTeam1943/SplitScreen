@@ -14,6 +14,7 @@ interface Seed {
   legacyRules?: boolean // events need sign-in: what production enforces until the new rules are published
   roleDelay?: number // ms before a user's own document (their role) loads
   roleError?: string // code with which loading the role fails
+  offline?: boolean // no connection when the page opens
   docs?: Record<string, Record<string, Doc>>
 }
 const seed: Seed = (window as unknown as { __seed?: Seed }).__seed ?? {}
@@ -28,6 +29,8 @@ export const state = {
   legacyRules: seed.legacyRules ?? false,
   roleDelay: seed.roleDelay ?? 0,
   roleError: seed.roleError ?? null,
+  offline: seed.offline ?? false,
+  setOffline: (() => {}) as (offline: boolean) => void, // set in firestore.ts
   docs: (seed.docs ?? {}) as Record<string, Record<string, Doc>>,
   denied: [] as string[], // every rejected read/write, as "op collection/id"
   /** Another client's change: window.__fake.remote('events', 'e1', {...} or null to delete). Set in firestore.ts. */

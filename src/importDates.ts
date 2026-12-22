@@ -1,5 +1,5 @@
 // Turns spreadsheet rows into admin drafts. Pure (no zip/XML/DOM), see xlsx.ts for the file reading.
-import { localDate, monthDay, toIsraeli, bdayToIsraeli } from './dates.ts'
+import { DEFAULT_HOLD_HOURS, localDate, monthDay, toIsraeli, bdayToIsraeli } from './dates.ts'
 import { parseHold, type DataTab, type Values } from './drafts.ts'
 
 /** A date-formatted number is kept as its serial: it is a wall-clock time without a time zone. */
@@ -17,16 +17,17 @@ export interface ImportPlan {
   errors: { row: number; message: string }[]
   noTime: number
   past: number
+  ignored: string[] // headers of columns that weren't used
 }
 
 export const MAX_ROWS = 1000
 
 type Column = 'type' | 'name' | 'date' | 'time' | 'hold'
 const HEADERS: Record<Column, string[]> = {
-  type: ['סוג', 'קטגוריה', 'type', 'category'],
+  type: ['סוג', 'סוג אירוע', 'סוג האירוע', 'קטגוריה', 'type', 'event type', 'category'],
   name: ['שם', 'שם מלא', 'כותרת', 'אירוע', 'שם האירוע', 'שם אירוע', 'name', 'full name', 'title', 'event', 'event name'],
   date: ['תאריך', 'תאריך האירוע', 'date', 'event date'],
-  time: ['שעה', 'time'],
+  time: ['שעה', 'שעת התחלה', 'time', 'start time'],
   hold: ['שעות הצגה', 'שעות אחרי', 'hold', 'hold hours', 'hours after'],
 }
 // Also date columns, but they say the list is about birthdays.
@@ -141,18 +142,22 @@ function findColumns(rows: SheetRow[]) {
     const found = new Map<Column, number>()
     let twice = ''
     let birthdayList = false
+    const ignored: string[] = []
     r.cells.forEach((c, col) => {
       const h = norm(c)
       const isBday = BIRTHDAY_HEADERS.includes(h)
       const key = isBday ? 'date' : (Object.keys(HEADERS) as Column[]).find((k) => HEADERS[k].includes(h))
-      if (!key) return
+      if (!key) {
+        if (typeof c === 'string' && c.trim()) ignored.push(c.trim())
+        return
+      }
       if (found.has(key)) twice = key
       found.set(key, col)
       birthdayList ||= isBday
     })
     if (!found.has('name') || !found.has('date')) continue
     if (twice) throw new Error(`Two columns could be the ${twice}. Keep only one of them and upload again.`)
-    return { found, birthdayList, data: rows.slice(i + 1) }
+    return { found, birthdayList, ignored, data: rows.slice(i + 1) }
   }
   throw new Error('No header row found. The first row must name the columns: שם / name and תאריך / date.')
 }
@@ -162,9 +167,9 @@ const keyOf = (r: ImportRow) => JSON.stringify([r.tab, r.title.replace(/\s+/g, '
 /** Throws an Error if the sheet as a whole can't be used; row problems are listed in `errors`. */
 export function planImport(sheet: SheetRow[], open: DataTab, existing: ImportRow[], now: Date): ImportPlan {
   const filled = sheet.filter((r) => r.cells.some((c) => !isBlank(c)))
-  const { found, birthdayList, data } = findColumns(filled)
+  const { found, birthdayList, ignored, data } = findColumns(filled)
   if (data.length > MAX_ROWS) throw new Error(`The sheet has ${data.length} rows; the limit is ${MAX_ROWS}. Split the file.`)
-  const plan: ImportPlan = { rows: [], duplicates: 0, errors: [], noTime: 0, past: 0 }
+  const plan: ImportPlan = { rows: [], duplicates: 0, errors: [], noTime: 0, past: 0, ignored }
   const seen = new Map(existing.map((r) => [keyOf(r), r.hold]))
 
   for (const { row, cells } of data) {
@@ -180,7 +185,10 @@ export function planImport(sheet: SheetRow[], open: DataTab, existing: ImportRow
       let when: Date | null = null
       let time: Wall['time']
       if (tab === 'birthdays') {
-        const md = w.y > 99 ? localDate(w.y, w.mo, w.d) && monthDay(w.mo, w.d) : monthDay(w.mo, w.d)
+        // Without a type the row is only a birthday because of the open tab, so check it could be one.
+        if (isBlank(at('type')) && (w.time || !isBlank(at('time')) || !isBlank(at('hold')) || w.y > now.getFullYear()))
+          throw 'this looks like an event, not a birthday: write FRC, FTC or birthday (יום הולדת) in the type column'
+        const md = w.y > 99 ? localDate(w.y, w.mo, w.d, 12) && monthDay(w.mo, w.d) : monthDay(w.mo, w.d)
         if (!md) throw 'the date is not a real day'
         out.date = bdayToIsraeli(md)
       } else {
@@ -191,9 +199,10 @@ export function planImport(sheet: SheetRow[], open: DataTab, existing: ImportRow
         time = t ?? w.time
         const [h, mi] = time ?? [0, 0]
         when = localDate(w.y, w.mo, w.d, h, mi)
-        if (!when) throw 'the date or time is not real'
-        // Around daylight saving some times don't exist and JS would silently shift them.
-        if (when.getHours() !== h || when.getMinutes() !== mi) throw `${p2(h)}:${p2(mi)} doesn't exist that day (clock change)`
+        if (!when)
+          throw h < 24 && mi < 60 && localDate(w.y, w.mo, w.d, 12)
+            ? `${p2(h)}:${p2(mi)} doesn't exist that day (clock change)`
+            : 'the date or time is not real'
         out.date = toIsraeli(when.toISOString())
         out.hold = parseHoldCell(at('hold'))
       }
@@ -203,7 +212,7 @@ export function planImport(sheet: SheetRow[], open: DataTab, existing: ImportRow
         plan.duplicates++
         continue
       }
-      seen.set(key, out.hold)
+      seen.set(key, out.hold || String(DEFAULT_HOLD_HOURS))
       plan.rows.push(out)
       if (when && !time) plan.noTime++
       if (when && when < now) plan.past++

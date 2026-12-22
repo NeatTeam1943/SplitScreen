@@ -58,11 +58,14 @@ export const parseHold = (text: string) => {
   return /^\d+(\.\d+)?$|^\.\d+$/.test(t) ? Number(t) : null
 }
 
-/** The Firestore fields to write (all for a new row, only changed ones otherwise), or why it can't be saved. */
-export function toWrite(d: Draft): { data: Record<string, unknown> } | { error: string } {
+/**
+ * The Firestore fields to write (all for a new row, otherwise only those that differ from the row as it
+ * is now), or why it can't be saved.
+ */
+export function toWrite(d: Draft, live: Values = d.base): { data: Record<string, unknown> } | { error: string } {
   const v = shown(d)
   const bday = d.tab === 'birthdays'
-  const changed = (f: Field) => d.isNew || (d.edits[f] !== undefined && d.edits[f] !== d.base[f])
+  const changed = (f: Field) => d.isNew || (d.edits[f] !== undefined && d.edits[f] !== live[f])
   const data: Record<string, unknown> = d.isNew && !bday ? { board: d.tab } : {}
   if (changed('title')) {
     const title = v.title.trim()
@@ -73,7 +76,7 @@ export function toWrite(d: Draft): { data: Record<string, unknown> } | { error: 
     const date = parseDate(d.tab, v.date)
     if (!date)
       return { error: bday ? 'Enter a real date as DD/MM, e.g. 15/03.' : 'Enter a real date as DD/MM/YYYY HH:mm, e.g. 05/03/2027 18:30.' }
-    if (d.isNew || date !== parseDate(d.tab, d.base.date)) data.date = date
+    if (d.isNew || date !== parseDate(d.tab, live.date)) data.date = date
   }
   if (!bday && changed('hold') && !(d.isNew && !v.hold.trim())) {
     const hold = parseHold(v.hold)
