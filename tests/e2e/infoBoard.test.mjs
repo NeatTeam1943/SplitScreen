@@ -230,8 +230,8 @@ const LONG = 'שם ארוך במיוחד לבדיקה'
 const FULL = 'תאריך,תורנים,בוצע,מחליפים\n' + [20, 21, 22, 23, 24, 25, 26].map((d) => `${d}/12/2026,${LONG} + ${LONG} + ${LONG},,${LONG}`).join('\n')
 const SHORT = (s) => s.replaceAll(LONG, 'אלפא')
 const FULL_FOOD = FOOD.split('\n').slice(0, 4).join('\n') + '\n' + [20, 21, 22, 23, 24, 25, 26].map((d) => `${d}/12/2026,,,${LONG},${LONG},${LONG},${LONG},,"${LONG}, ${LONG}"`).join('\n')
-/** Turns every page of both panels. Each must be whole and large enough; returns the entries seen and the page counts. */
-async function turnPages(page, { width, height }) {
+/** Turns every page of both panels, `cycles` times. Each must be whole and large enough; returns the entries seen and the page counts. */
+async function turnPages(page, { width, height }, cycles = 1) {
   const seen = [0, 1].map(() => ({ rows: new Set(), today: [], parts: [], lines: new Set(), all: new Set() }))
   let counts
   for (let turn = 0; ; turn++) {
@@ -302,7 +302,7 @@ async function turnPages(page, { width, height }) {
       seen[i].today.push(p.today)
     }
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/page-${counts.join('-')}-${width}-${turn}.png` })
-    if (turn + 1 >= Math.max(...counts)) {
+    if (turn + 1 >= cycles * Math.max(...counts)) {
       for (const x of seen) assert.deepEqual([...x.all].filter((l) => !x.lines.has(l)), [], 'every line was shown')
       return { seen, counts }
     }
@@ -417,20 +417,118 @@ test('parts of an entry: in order, 10 seconds each, others in between, and the c
   await page.close()
 })
 
-test('two oversized entries take turns with each other: three parts at a time, each complete and in order', async () => {
+test('two oversized entries take turns with each other: at most three parts at a time, each complete and in order', async () => {
   const page = await wall((q) => (q.request().url().includes(ID.duty) ? csv(`${DUTY_HEAD}20/12/2026,${words(200)},,\n20/12/2026,${words(200, 'ב')},,\n21/12/2026,מחר,,\n`)(q) : sheets(q)), { width: 1280, height: 720 })
   const { seen, counts } = await turnPages(page, { width: 1280, height: 720 })
   const turns = seen[1].today.map((t, i) => [t[0].startsWith('ב') ? 'b' : 'a', ...seen[1].parts[i][0].match(/\d+/g).map(Number)])
   assert.equal(turns.length, counts[1])
   const start = turns.findIndex((t) => t[0] === 'a' && t[1] === 1)
   const cycle = [...turns.slice(start), ...turns.slice(0, start)]
-  assert.equal(cycle.slice(0, 7).map((t) => t[0]).join(''), 'aaabbba')
+  // As many runs as the longer one needs at three parts each. Both have that many, so the shorter one's are shorter
+  // (16 and 9 parts: 6 runs each, 3+3+2+3+3+2 and 2+1+2+1+2+1; without repeating a part, at least three of b's are of one).
+  const order = cycle.map((t) => t[0]).join('')
+  const sizes = ['a', 'b'].map((x) => order.match(/a+|b+/g).filter((run) => run[0] === x).map((run) => run.length))
+  const total = ['a', 'b'].map((x) => cycle.find((t) => t[0] === x)[2])
+  assert.ok(total[0] > total[1], 'uneven')
+  assert.ok(order.startsWith('a') && order.endsWith('b'), 'no run goes on over the end of the cycle')
+  for (const [i, runs] of sizes.entries()) {
+    assert.equal(runs.length, Math.ceil(total[0] / 3), order)
+    assert.ok(Math.max(...runs) <= 3 && Math.max(...runs) - Math.min(...runs) <= 1, `spread evenly: ${order}`)
+    assert.equal(runs.reduce((a, b) => a + b), total[i], 'nothing left out or repeated')
+  }
   for (const x of ['a', 'b']) {
     const mine = cycle.filter((t) => t[0] === x)
     assert.deepEqual(mine.map((t) => t[1]), Array.from({ length: mine[0][2] }, (_, i) => i + 1))
   }
   await page.close()
 })
+
+/** What each side of the duty panel shows: which item, and which part of it. */
+const sides = (page) => right(page).evaluate((q) => ['.info-entry', '.info-row'].map((s) => [...q.querySelectorAll(s)].map((x, i) => (x.getClientRects().length ? `${i}${x.classList.contains('info-cut') ? ` ${x.dataset.part}` : ''}` : '')).filter(Boolean).join()))
+const pageLabel = (page) => right(page).locator('.info-page').textContent()
+/** Turns until this page number shows; the clock must stand still. */
+const goTo = async (page, n) => { for (let i = 0; !(await pageLabel(page)).startsWith(`${n}/`); i++) { assert.ok(i < 300); await page.clock.runFor(10_000) } }
+/** The number of pages after which these start over. */
+const period = (list) => Array.from({ length: list.length - 1 }, (_, i) => i + 1).find((n) => list.every((x, i) => i < n || x === list[i - n]))
+const checkSide = (list, length) => {
+  assert.ok(list.length >= 3 * length, 'starts over, the same, at least three times')
+  // Over the end of a cycle too: no page twice in a row, no more than three parts of one entry, and the parts in order.
+  const last = new Map()
+  let run = 0
+  list.forEach((x, i) => {
+    const [item, , part] = x.split(' ')
+    if (i) assert.notEqual(x, list[i - 1], `turn ${i}`)
+    if (!part) return void (run = 0)
+    run = i && list[i - 1].startsWith(`${item} `) ? run + 1 : 1
+    assert.ok(run <= 3, `turn ${i}: ${list.slice(Math.max(0, i - 4), i + 1)}`)
+    const [n, of] = part.split('/').map(Number)
+    if (last.has(item)) assert.equal(n, (last.get(item) % of) + 1, `turn ${i}`)
+    last.set(item, n)
+    if (i >= length) return
+    const mine = list.slice(0, length).filter((y) => y.startsWith(`${item} `))
+    assert.equal(new Set(mine).size, of, 'every part in one cycle')
+    assert.equal(mine.filter((y) => y === x).length, mine.length / of, 'each part equally often')
+  })
+}
+// Without an ordinary page on either side; and with one on each.
+const UNEVEN = {
+  'only long ones': `20/12/2026,${words(330)},,\n20/12/2026,${words(90, 'ב')},,\n21/12/2026,${words(170, 'ג')},,\n22/12/2026,${words(75, 'ד')},,\n`,
+  'and ordinary ones': `20/12/2026,${words(150)},,\n20/12/2026,קצר,,\n20/12/2026,${words(260, 'ב')},,\n21/12/2026,${words(200, 'ג')},,\n22/12/2026,מחר,,\n`,
+}
+for (const [which, duty] of Object.entries(UNEVEN))
+  test(`today and later with different numbers of pages (${which}): each goes round by itself, nothing dominates, repeats or is cut, over three cycles, a resize and failed refreshes`, async () => {
+    let fail = false
+    const size = { width: 1280, height: 720 }
+    const page = await wall((q) => (fail ? q.abort() : (q.request().url().includes(ID.duty) ? csv(DUTY_HEAD + duty) : sheets)(q)), size)
+    const { counts } = await turnPages(page, size, 2) // every line, and any two pages together
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+    await goTo(page, 1)
+    const turns = [await sides(page)]
+    const go = async (n) => { for (let i = 0; i < n; i++) { await page.clock.runFor(10_000); turns.push(await sides(page)) } }
+    await go(3 * counts[1])
+    const both = [0, 1].map((k) => turns.map((t) => t[k]))
+    const lengths = both.map(period)
+    assert.equal(Math.max(...lengths), counts[1])
+    assert.ok(Math.min(...lengths) > 3 && Math.max(...lengths) % Math.min(...lengths), `the fixture has uneven sides: ${lengths}`)
+    both.forEach((list, k) => checkSide(list, lengths[k]))
+
+    // Sized again just before the longer side starts over, for a moment also to a phone's size: both go on from there.
+    await go(counts[1] - 1)
+    const planned = (turn) => [0, 1].map((k) => both[k][turn % lengths[k]])
+    const turn = turns.length - 1
+    const before = await sides(page)
+    assert.deepEqual(before, planned(turn))
+    const info = right(page).locator('.info')
+    const settle = async (what, ok) => { for (let i = 0; !(await ok()); i++) { assert.ok(i < 60, what); await page.waitForTimeout(50) } }
+    await page.setViewportSize({ width: 390, height: 844 })
+    await settle('scrolls', async () => !(await right(page).locator('.info-off, .info-cut').count()))
+    await page.setViewportSize(size)
+    await settle('in turns again', async () => (await info.getAttribute('class')).includes('info-turns'))
+    assert.deepEqual(await sides(page), before)
+    await page.clock.runFor(10_000)
+    assert.deepEqual(await sides(page), planned(turn + 1))
+    await page.clock.runFor(10_000)
+    assert.deepEqual(await sides(page), planned(turn + 2))
+
+    // A failed refresh adds a note. That may change the pages, but not start them over.
+    await goTo(page, 6)
+    fail = true
+    let last
+    for (let i = 0; !(await right(page).getByText('העדכון האחרון נכשל').count()); i++) {
+      assert.ok(i < 60, 'the refresh fails')
+      last = await pageLabel(page)
+      await page.clock.runFor(10_000)
+      await page.waitForTimeout(30)
+    }
+    const [from, to] = [last, await pageLabel(page)].map((x) => x.split('/').map(Number))
+    assert.ok([from[0], (from[0] % from[1]) + 1].includes(to[0]), `${from} -> ${to}`)
+    turns.length = 0
+    turns.push(await sides(page))
+    await go(3 * to[1])
+    for (const k of [0, 1]) checkSide(turns.map((t) => t[k]), period(turns.map((t) => t[k])))
+    assert.deepEqual(page.errors, [])
+    await page.close()
+  })
 
 test('a food entry in parts says whose it is', async () => {
   const page = await wall((q) => (q.request().url().includes(ID.food) ? csv(FOOD_HEAD + HUGE['today, among others'].food)(q) : sheets(q)), { width: 1280, height: 720 })

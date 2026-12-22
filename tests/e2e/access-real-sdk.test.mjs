@@ -1,5 +1,5 @@
-// Uses the REAL Firebase SDK (no fakes) with every external host cut off, to pin down what
-// "auth/internal-error" means here: Google's helper script could not be loaded.
+// Uses the REAL Firebase SDK (no fakes) with every external host cut off, to pin down what "auth/internal-error"
+// can mean here: Google's helper script could not be loaded, or something later failed without saying what.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -42,6 +42,32 @@ test('apis.google.com blocked: real SDK gives auth/internal-error (or nothing at
     await page.clock.fastForward(12_000)
     await page.getByRole('alert').getByText(/not responding.*apis\.google\.com/).waitFor()
     assert.equal(await page.getByRole('button', { name: 'Sign in with Google' }).isEnabled(), true)
+
+    // The script loads (a stand-in with the calls the SDK makes), but the project answers with an internal error:
+    // the same code, and no blocker to blame.
+    await ctx.route('https://apis.google.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: `
+      window.gapi = { load(_, o) {
+        const frame = { restyle: async () => {}, ping: (f) => (f(), Promise.resolve()), register() {}, send: (t, m, f) => setTimeout(() => f([{ webStorageSupport: true }]), 20) }
+        gapi.iframes = { Iframe() {}, CROSS_ORIGIN_IFRAMES_FILTER: {}, getContext: () => ({ open: async (_, f) => f(frame) }) }
+        setTimeout(o.callback)
+      } }
+      { const name = new URL(document.currentScript.src).searchParams.get('onload'); setTimeout(() => window[name]()) }` }))
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
+    let answer = { status: 400, json: { error: { code: 400, message: 'INTERNAL_ERROR' } } }
+    await ctx.route('https://identitytoolkit.googleapis.com/**', (r) => r.fulfill({ headers, ...(r.request().method() === 'OPTIONS' ? { status: 204 } : answer) }))
+    const retry = await ctx.newPage()
+    const attempt = async () => {
+      await retry.getByRole('button', { name: 'Sign in with Google' }).click()
+      return retry.getByRole('alert').innerText()
+    }
+    await retry.goto(page.url())
+    assert.match(await attempt(), /gave no reason.*\(auth\/internal-error\)/)
+    // The SDK remembers that answer until the page is loaded again, hence "Reload" in the message.
+    answer = { status: 200, json: { projectId: 'synthetic', authorizedDomains: ['other.example'] } }
+    await retry.getByRole('button', { name: 'Dismiss message' }).click()
+    assert.match(await attempt(), /\(auth\/internal-error\)/)
+    await retry.reload()
+    assert.match(await attempt(), /not approved for sign-in.*\(auth\/unauthorized-domain\)/)
   } finally {
     await browser?.close()
     await server.close()

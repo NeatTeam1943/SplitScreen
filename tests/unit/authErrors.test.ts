@@ -9,9 +9,9 @@ test('closing the sign-in window is not an error', () => {
 test('sign-in errors say what to do and keep the code', () => {
   const cases = {
     'auth/popup-blocked': /Allow pop-ups/,
-    'auth/unauthorized-domain': /Authorized domains/,
-    'auth/network-request-failed': /internet connection/,
-    'auth/internal-error': /ad blocker.*apis\.google\.com/,
+    'auth/unauthorized-domain': /Authorized domains.*reload/,
+    'auth/network-request-failed': /internet connection.*reload/,
+    'auth/internal-error': /gave no reason/,
     'auth/operation-not-allowed': /Sign-in method/,
     'auth/something-new': /try again/,
   }
@@ -21,6 +21,14 @@ test('sign-in errors say what to do and keep the code', () => {
     assert.ok(m.endsWith(`(${code})`))
   }
   for (const odd of [new Error('x'), null, undefined, 'x']) assert.match(signInErrorMessage(odd)!, /unknown error/)
+})
+test('auth/internal-error blames a blocker only when the Google script failed to load, and shows nothing personal', () => {
+  const say = (customData?: unknown) => signInErrorMessage({ code: 'auth/internal-error', message: 'SECRET', customData })!
+  assert.match(say({ type: 'error' }), /ad blocker.*apis\.google\.com.*\(auth\/internal-error\)$/)
+  for (const other of [undefined, null, {}, { type: 'load' }, { email: 'SECRET', _tokenResponse: { idToken: 'SECRET' } }]) {
+    assert.match(say(other), /gave no reason.*\(auth\/internal-error\)$/)
+    assert.doesNotMatch(say(other), /blocker|SECRET/)
+  }
 })
 test('load errors never show raw Firebase text', () => {
   const denied = { code: 'permission-denied', message: 'Missing or insufficient permissions.' }

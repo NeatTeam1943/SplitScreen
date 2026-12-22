@@ -9,28 +9,48 @@ const show = (pages: Page[]) => pages.map((p) => (p.part ? `${'abcdef'[p.from]}$
 
 test('a long item gives way after three parts, also where the cycle starts over', () => {
   assert.equal(show(interleave(make([6, 'x']))), 'a1 a2 a3 x1 a4 a5 a6 x1')
-  assert.equal(show(interleave(make(['x', 7, 'x']))), 'x0 b1 b2 b3 x2 b4 b5 b6 x0 b7')
-  assert.equal(show(interleave(make([4, 4]))), 'a1 a2 a3 b1 b2 b3 a4 b4')
+  assert.equal(show(interleave(make(['x', 7, 'x']))), 'x0 b1 b2 b3 x2 b4 b5 x0 b6 b7')
+  assert.equal(show(interleave(make([4, 4]))), 'a1 a2 b1 b2 a3 a4 b3 b4')
   assert.equal(show(interleave(make([5]))), 'a1 a2 a3 a4 a5')
   assert.equal(show(interleave(make(['x', 'x']))), 'x0 x1')
 })
 
-test('whatever the mix: every page and part, each part once and in order, never more than three in a row', () => {
-  const kinds = ['x', 2, 3, 4, 7, 12] as const
-  for (let n = 0; n < 4 * 6 ** 4; n++) {
-    const spec = Array.from({ length: 1 + (n % 4) }, (_, i) => kinds[Math.floor(n / 4 / 6 ** i) % 6])
+test('a much longer item does not take over: the shorter one comes up between its parts, whole times over', () => {
+  assert.equal(show(interleave(make([12, 4]))), 'a1 a2 a3 b1 a4 a5 a6 b2 a7 a8 a9 b3 a10 a11 a12 b4')
+  assert.equal(show(interleave(make([2, 12]))), 'a1 b1 b2 b3 a2 b4 b5 b6 a1 b7 b8 b9 a2 b10 b11 b12')
+  assert.equal(show(interleave(make([10, 3]))), 'a1 a2 a3 b1 b2 a4 a5 b3 a6 a7 a8 b1 b2 a9 a10 b3')
+  assert.equal(show(interleave(make([7, 2, 'x']))), 'a1 a2 a3 b1 b2 x2 a4 a5 b1 x2 a6 a7 b2 x2')
+})
+
+test('whatever the mix: every page and part, in order, each item in every round, never more than three in a row', () => {
+  const kinds = ['x', 2, 3, 4, 7, 12, 38] as const
+  for (let n = 0; n < 4 * 7 ** 4; n++) {
+    const spec = Array.from({ length: 1 + (n % 4) }, (_, i) => kinds[Math.floor(n / 4 / 7 ** i) % 7])
     const pages = make(spec)
     const out = interleave(pages)
     const at = `${spec.join()}: ${show(out)}`
     assert.deepEqual(new Set(out), new Set(pages), at)
+    const long = spec.filter((s) => s !== 'x').length
+    const rounds = Math.max(...spec.map((s) => (s === 'x' ? 1 : Math.ceil(s / 3))))
     spec.forEach((s, from) => {
-      if (s !== 'x') assert.deepEqual(out.filter((p) => p.from === from), pages.filter((p) => p.from === from), at)
+      const mine = out.filter((p) => p.from === from)
+      if (s === 'x') return
+      // Whole times over, so it also goes on in order where the cycle starts over; the longest ones only once.
+      const parts = pages.filter((p) => p.from === from)
+      const times = Math.ceil(rounds / s)
+      assert.deepEqual(mine, Array.from({ length: times }, () => parts).flat(), at)
+      // Back after one part of the round's others: at most three of each, an ordinary page, and the first round's ordinary ones.
+      const twice = [...out, ...out]
+      let away = 0
+      let most = 0
+      for (const p of twice) { away = p.from === from ? 0 : away + 1; most = Math.max(most, away) }
+      assert.ok(most <= 3 * (long - 1) + 1 + spec.length - long, `${most} away, ${at}`)
     })
-    if (!spec.includes('x')) continue
+    if (spec.length === 1) continue
     let run = 0
     let before: Page | undefined
     for (const p of [...out, ...out]) {
-      run = !p.part ? 0 : before?.part && before.from === p.from ? run + 1 : 1
+      run = before === p ? 99 : !p.part ? 0 : before?.part && before.from === p.from ? run + 1 : 1
       assert.ok(run <= 3, at)
       before = p
     }

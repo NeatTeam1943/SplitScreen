@@ -26,7 +26,8 @@ const place = (items: HTMLElement[], { from, to, part }: Page) =>
  */
 export function useInfoFit(content: string) {
   const ref = useRef<HTMLDivElement>(null)
-  const turn = useRef(0) // kept when the content changes: a failing refresh must not start a long cycle over each time
+  // The page of each side. Kept when the content or the size changes: a failing refresh must not start a long cycle over.
+  const at = useRef({ today: 0, rest: 0 })
   useLayoutEffect(() => {
     const el = ref.current
     const label = el?.parentElement?.querySelector('.info-page')
@@ -154,14 +155,17 @@ export function useInfoFit(content: string) {
       return null
     }
 
+    // Each side goes round by itself (any two pages fit together), so the shorter one isn't cut off when the longer one
+    // starts over. The page number is that of the longer one.
     const show = () => {
-      const count = pages ? Math.max(pages.today.length, pages.rest.length) : 1
-      turn.current %= count
+      label.textContent = ''
       if (pages) {
-        place(entries, pages.today[turn.current % pages.today.length])
-        place(rows, pages.rest[turn.current % pages.rest.length])
+        const [today, rest] = [at.current.today % pages.today.length, at.current.rest % pages.rest.length]
+        place(entries, pages.today[today])
+        place(rows, pages.rest[rest])
+        const [page, count] = pages.today.length > pages.rest.length ? [today, pages.today.length] : [rest, pages.rest.length]
+        if (count > 1) label.textContent = `${page + 1}/${count}`
       }
-      label.textContent = count > 1 ? `${turn.current + 1}/${count}` : ''
       more()
     }
 
@@ -170,7 +174,7 @@ export function useInfoFit(content: string) {
     let size = ''
     const fit = () => {
       size = measured()
-      const at = el.scrollTop // trying small sizes would lose it
+      const scrolled = el.scrollTop // trying small sizes would lose it
       el.classList.remove('info-tight', 'info-turns')
       pages = null
       all(entries)
@@ -187,7 +191,7 @@ export function useInfoFit(content: string) {
         pages = paginate() ?? paginateBoth()
       }
       show()
-      el.scrollTop = at
+      el.scrollTop = scrolled
       more()
     }
     // Says that there is more below, until the end is reached; on a wall, that there is
@@ -202,7 +206,8 @@ export function useInfoFit(content: string) {
     fit()
     const next = window.setInterval(() => {
       if (!pages) return
-      turn.current++
+      // Not shortened before the next turn, so that a size that lasts only a moment doesn't lose the place.
+      at.current = { today: (at.current.today % pages.today.length) + 1, rest: (at.current.rest % pages.rest.length) + 1 }
       show()
     }, PAGE_MS)
     const watch = new ResizeObserver(() => size !== measured() && fit())

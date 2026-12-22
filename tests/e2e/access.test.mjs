@@ -150,7 +150,7 @@ test('cancelling the switch keeps the current user, quietly', on({ user: MEMBER,
 
 test('sign-in failure is explained, dismissible, and can be retried', on({ popupError: 'auth/internal-error', nextUser: MEMBER }, undefined, async (page) => {
   await btn(page, 'Sign in with Google').click()
-  await page.getByRole('alert').getByText(/ad blocker.*\(auth\/internal-error\)/).waitFor()
+  await page.getByRole('alert').getByText(/gave no reason.*\(auth\/internal-error\)/).waitFor()
   await timersShown(page)
   await btn(page, 'Dismiss message').click()
   assert.equal(await page.getByRole('alert').count(), 0)

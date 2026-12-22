@@ -1,6 +1,7 @@
 // Which entries of the food and duty panels a wall display shows together, and in which order.
 
 const PART_LINES = 4 // as much as can be read while a page is showing
+const RUN = 3 // parts of one item in a row
 
 /** Whole lines of one item that is too tall to be shown at once. */
 export interface Part {
@@ -36,27 +37,28 @@ export const tallest = (pages: Page[]) => {
 }
 
 /**
- * Three parts of a long item at a time, then those of the next one, with another page between them, so that nobody
- * waits for the end of a long item to see the rest. (Without other pages the longest item ends with its parts in a row.)
+ * In rounds: up to three parts of each long item per round, spread evenly, and an ordinary page between rounds. An item
+ * with few parts starts over as often as needed to come up in every round. So nobody waits for the end of the longest
+ * item to see the rest, and no item has more than three parts in a row, unless it is the only one there is.
  */
 export function interleave(pages: Page[]): Page[] {
   const others = pages.filter((p) => !p.part)
-  const waiting = new Map<number, Page[]>() // by item
-  for (const p of pages) if (p.part) waiting.set(p.from, [...(waiting.get(p.from) ?? []), p])
-  const started = new Set<number>()
-  const out = pages.flatMap((p) => {
-    if (!p.part) return [p]
-    if (started.has(p.from)) return []
-    started.add(p.from)
-    return waiting.get(p.from)!.splice(0, 3)
-  })
-  for (let turn = 0; [...waiting.values()].some((x) => x.length); )
-    for (const parts of waiting.values()) {
-      if (!parts.length) continue
-      if (others.length && out.at(-1)?.part) out.push(others[turn++ % others.length])
-      out.push(...parts.splice(0, 3))
-    }
+  const long = new Map<number, Page[]>() // by item
+  for (const p of pages) if (p.part) long.set(p.from, [...(long.get(p.from) ?? []), p])
+  const rounds = Math.max(0, ...[...long.values()].map((parts) => Math.ceil(parts.length / RUN)))
+  const run = (parts: Page[], round: number) => {
+    const total = parts.length * Math.ceil(rounds / parts.length) // whole times over
+    const start = (r: number) => Math.ceil((r * total) / rounds)
+    return Array.from({ length: start(round + 1) - start(round) }, (_, i) => parts[(start(round) + i) % parts.length])
+  }
+  // The first round is in the order of the week.
+  const out = pages.flatMap((p) => (!p.part ? [p] : long.get(p.from)![0] === p ? run(long.get(p.from)!, 0) : []))
+  let turn = 0
+  for (let round = 1; round < rounds; round++) {
+    if (others.length && out.at(-1)?.part) out.push(others[turn++ % others.length])
+    for (const parts of long.values()) out.push(...run(parts, round))
+  }
   // The first page follows the last one.
-  if (others.length && out[0].part && out.at(-1)?.part) out.push(others[0])
+  if (others.length && out[0].part && out.at(-1)?.part) out.push(others[turn % others.length])
   return out
 }

@@ -105,7 +105,7 @@ A mentor chooses in the admin panel, under InfoBoard, whether each one replaces 
 - **תורנים**: columns A:D with the headers תאריך, תורנים, בוצע, מחליפים. Shows today and the days left until Saturday; join names with `+`.
 - **food**: columns A:I, headers in row 4: one תאריך, two pairs of שם פרטי with שם משפחה beside it, and one מה מביאים (accepted variants are listed in `src/infoBoard.ts`). Other and hidden columns are ignored, and nothing to the right of I is requested. Shows today and the days left until Saturday. If the headers don't match exactly nothing is shown, and the InfoBoard tab lists the ones found.
 - Dates are DD/MM/YYYY; "today" is the date in Israel. Sheets are read again every 5 minutes.
-- Text has a smallest size. If the week doesn't fit, a phone scrolls the panel; a wall display shows the days in turns, 10 seconds each, with the page number (such as 2/3) in the corner. Today stays on screen, unless its own entries don't fit; then they take turns too. An entry too long even for a page of its own is shown in parts of up to four lines (such as "חלק 2/5"); other pages come up between them, usually after three parts (more in a row if there is nothing else to show, or where the cycle starts over).
+- Text has a smallest size. If the week doesn't fit, a phone scrolls the panel; a wall display shows the days in turns, 10 seconds each, with the page number (such as 2/3) in the corner. Today stays on screen, unless its own entries don't fit; then they take turns too. An entry too long even for a page of its own is shown in parts of up to four lines (such as "חלק 2/5"); after at most three parts other pages come up, unless that entry is the only one on its side (today, or the rest of the week). Short entries are repeated in between, so all of a very long entry takes a while. Today and the rest of the week go round separately; the page number is that of the one with more pages.
 
 ## Usage
 
@@ -198,6 +198,7 @@ export default defineConfig([
 
 ### Sign-in problems
 
-- `auth/internal-error`, or "Google sign-in is not responding": usually `https://apis.google.com` cannot load. Check ad blockers, privacy extensions and the school network filter, or try another network.
+- `auth/internal-error` with a message about an ad blocker, or "Google sign-in is not responding": `https://apis.google.com` cannot load. Check ad blockers, privacy extensions and the school network filter, or try another network.
+- `auth/internal-error` with "gave no reason": a catch-all; Firebase doesn't say what failed. Reload first (after some failures only that helps). If it repeats, note the time, whether a Google window opened and how far it got, and find the first failed request in DevTools → Network (Preserve log, also in the Google window). Don't share the recording or request bodies: they contain tokens and emails.
 - `auth/popup-blocked`: allow pop-ups for the site.
 - `auth/unauthorized-domain`: add the site's domain to the authorized domains (above).
