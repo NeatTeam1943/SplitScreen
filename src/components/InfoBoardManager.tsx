@@ -3,7 +3,7 @@ import { doc, runTransaction } from 'firebase/firestore'
 import { useCollection, useNow } from '../data'
 import { db } from '../firebase/config'
 import { place, readPlacement, thisWeek, todayInIsrael, type InfoError, type InfoKind, type Place } from '../infoBoard'
-import { useInfoSheet } from '../infoSheet'
+import { useInfoSheet, type InfoState } from '../infoSheet'
 import './UserManager.css'
 import './DataManager.css'
 
@@ -33,8 +33,7 @@ const ERRORS: Record<InfoError, string> = {
   layout: 'The sheet was read, but its headers are not the expected ones, so nothing is shown rather than something wrong. תורנים needs תאריך, תורנים and מחליפים. Food needs, once each, תאריך and מה מביאים, and twice שם פרטי with שם משפחה beside it.',
 }
 
-function Check({ kind }: { kind: InfoKind }) {
-  const { sheet, error, headers } = useInfoSheet(kind)
+function Check({ sheet, error, headers }: InfoState) {
   const today = todayInIsrael(useNow(60_000))
   if (!sheet)
     return (
@@ -64,6 +63,7 @@ function Check({ kind }: { kind: InfoKind }) {
 // Mentor-only: which quadrant shows the food or the duty sheet instead of its normal view.
 function InfoBoardManager() {
   const [kind, setKind] = useState<InfoKind>('food')
+  const info = useInfoSheet(kind)
   const settings = useCollection<{ id: string } & Partial<Record<Place, unknown>>>('settings')
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -103,7 +103,7 @@ function InfoBoardManager() {
           const on = p.key ? now[p.key] === kind : now.birthdays !== kind && now.stream !== kind
           const other = p.key && now[p.key] !== kind ? now[p.key] : null
           return (
-            <button key={p.label} aria-pressed={ready && on} disabled={!ready || saving} onClick={() => show(p.key)}>
+            <button key={p.label} aria-pressed={ready && on} disabled={!ready || saving || (!!p.key && !info.sheet)} onClick={() => show(p.key)}>
               {p.label}
               {other && <small>replaces {nameOf(other)}</small>}
             </button>
@@ -111,8 +111,9 @@ function InfoBoardManager() {
         })}
       </div>
       <p className="users-sub">“Not shown” brings the normal Birthdays or Stream view back; its data is never changed.</p>
+      {info.error && !info.sheet && <p className="users-sub">It can be put on the display once its sheet can be read (see below), so that it never replaces a working view with an error.</p>}
       <h3 className="users-sub">Sheet</h3>
-      <Check key={kind} kind={kind} />
+      <Check {...info} />
     </>
   )
 }

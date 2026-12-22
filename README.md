@@ -99,7 +99,7 @@ Mentors edit all of this in the admin panel; the structure is listed for referen
   { "infoName": "food", "sheetLink": "https://docs.google.com/spreadsheets/d/SHEET_ID/edit?gid=0#gid=0" }
   ```
 
-A mentor chooses in the admin panel, under InfoBoard, whether each one replaces the Birthdays or the Stream quadrant (stored in `settings/infoBoard`).
+A mentor chooses in the admin panel, under InfoBoard, whether each one replaces the Birthdays or the Stream quadrant (stored in `settings/infoBoard`). That is possible once its sheet can be read; “Not shown” always works.
 
 - The page has no server and no Google permissions, so it can only read a sheet that anyone with the link may view. A Restricted sheet shows an error, also to approved people: approval in this app gives no access to a sheet. Every approved person's browser receives the link, and its developer console shows it if a request fails.
 - **תורנים**: columns A:D with the headers תאריך, תורנים, בוצע, מחליפים. Shows today and the days left until Saturday; join names with `+`.
