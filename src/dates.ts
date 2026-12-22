@@ -47,3 +47,12 @@ export const hebrewDate = (d: Date) => (isNaN(d.getTime()) ? '' : long.format(d)
 export const hebrewDateShort = (d: Date) => (isNaN(d.getTime()) ? '' : short.format(d))
 /** e.g. "יום שלישי" */
 export const hebrewWeekday = (d: Date) => (isNaN(d.getTime()) ? '' : day.format(d))
+
+/** Next occurrence (today included) of a stored birthday; 29 Feb rolls to 1 March like the birthday screen. */
+export const nextBirthday = (stored: string, now: Date): Date | null => {
+  const [mo, d] = [+stored.slice(-5, -3), +stored.slice(-2)]
+  if (!monthDay(mo, d)) return null
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const next = new Date(now.getFullYear(), mo - 1, d)
+  return next < today ? new Date(now.getFullYear() + 1, mo - 1, d) : next
+}
