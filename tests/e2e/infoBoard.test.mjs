@@ -129,23 +129,6 @@ for (const [width, height] of [[1920, 1080], [1280, 720], [1080, 1920]])
     await page.close()
   })
 
-test('one oversized entry among others: the others are still shown whole, and only its own page says that there is more', async () => {
-  const page = await wall((q) => (q.request().url().includes(ID.duty) ? csv(`תאריך,תורנים,בוצע,מחליפים\n20/12/2026,ראשון,,\n20/12/2026,${'אלפא '.repeat(2500)},,\n20/12/2026,אחרון,,\n21/12/2026,מחר,,\n`)(q) : sheets(q)), { width: 1280, height: 720 })
-  const turns = []
-  for (let i = 0; i < 3; i++) {
-    turns.push(await right(page).evaluate((q) => [[...q.querySelectorAll('.info-entry')].filter((x) => x.getClientRects().length).map((x) => x.textContent.slice(0, 6)), q.querySelector('.info-more').getClientRects().length > 0]))
-    await page.clock.runFor(10_000)
-  }
-  assert.deepEqual(turns, [[['ראשון'], false], [['אלפא א'], true], [['אחרון'], false]])
-  await page.close()
-})
-
-test('one entry that cannot fit a wall display at any size: it says that there is more', async () => {
-  const page = await open({ user: MEMBER, docs: infoDocs({ stream: 'duty' }) }, csv(`תאריך,תורנים,בוצע,מחליפים\n22/12/2026,${'אלפא '.repeat(2500)},,\n`))
-  await right(page).locator('.info-more').waitFor()
-  await page.close()
-})
-
 test('phone: scrolling to the end stays there', async () => {
   const page = await open({ user: MEMBER, docs: infoDocs({ stream: 'duty' }) }, csv(FULL), { width: 390, height: 844 })
   await page.clock.setFixedTime(new Date('2026-12-20T08:00:00Z'))
@@ -249,7 +232,7 @@ const SHORT = (s) => s.replaceAll(LONG, 'אלפא')
 const FULL_FOOD = FOOD.split('\n').slice(0, 4).join('\n') + '\n' + [20, 21, 22, 23, 24, 25, 26].map((d) => `${d}/12/2026,,,${LONG},${LONG},${LONG},${LONG},,"${LONG}, ${LONG}"`).join('\n')
 /** Turns every page of both panels. Each must be whole and large enough; returns the entries seen and the page counts. */
 async function turnPages(page, { width, height }) {
-  const seen = [{ rows: new Set(), today: [] }, { rows: new Set(), today: [] }]
+  const seen = [0, 1].map(() => ({ rows: new Set(), today: [], parts: [], lines: new Set(), all: new Set() }))
   let counts
   for (let turn = 0; ; turn++) {
     const panels = await page.locator('.info-frame').evaluateAll((els) => els.map((frame) => {
@@ -260,9 +243,44 @@ async function turnPages(page, { width, height }) {
       const covered = parts.flatMap((x, i) => parts.slice(i + 1).filter((y) => { const [m, n] = [x, y].map((z) => z.getBoundingClientRect()); return Math.min(m.right, n.right) - Math.max(m.left, n.left) > 1 && Math.min(m.bottom, n.bottom) - Math.max(m.top, n.top) > 1 }).map((y) => `${x.className} / ${y.className}`))
       const inside = parts.flatMap((c) => [c, ...c.querySelectorAll('*')]).filter(shown)
       const out = inside.filter((c) => { const r = c.getBoundingClientRect(); return r.top < box.top - 1 || r.bottom > box.bottom + 1 || r.left < box.left - 1 || r.right > box.right + 1 })
+      // Every line of every word: whole, or hidden, never cut through. Of an entry in parts, its hidden lines don't count as out.
+      const lines = { whole: [], hidden: [], cut: [], crooked: [] }
+      const items = [...e.querySelectorAll('.info-entry, .info-row')]
+      for (const [n, item] of items.entries()) {
+        if (!shown(item)) continue
+        const clip = item.classList.contains('info-cut') ? item.querySelector('.info-part').getBoundingClientRect() : item.getBoundingClientRect()
+        const edges = new Map()
+        const walk = document.createTreeWalker(item, NodeFilter.SHOW_TEXT)
+        for (let k = 0; walk.nextNode(); k++)
+          for (const word of walk.currentNode.data.matchAll(/\S+/g)) {
+            const range = document.createRange()
+            range.setStart(walk.currentNode, word.index)
+            range.setEnd(walk.currentNode, word.index + word[0].length)
+            ;[...range.getClientRects()].forEach((q, l) => {
+              const id = `${n}/${k}/${word.index}/${l}`
+              // Only an entry in parts clips its text. Elsewhere the font's box may be taller than the line, so there the middle counts.
+              const clips = item.classList.contains('info-cut') && walk.currentNode.parentElement.closest('.info-part')
+              const part = clips ? clip : item.getBoundingClientRect()
+              const middle = (q.top + q.bottom) / 2
+              const [top, bottom] = clips ? [q.top, q.bottom] : [middle, middle]
+              const inside = top >= part.top - 1 && bottom <= part.bottom + 1 && q.left >= part.left - 1 && q.right <= part.right + 1
+              lines[inside ? 'whole' : clips && (q.bottom <= part.top + 1 || q.top >= part.bottom - 1) ? 'hidden' : 'cut'].push(id)
+              if (inside && clips) {
+                const y = Math.round((q.top + q.bottom) / 2 / 4)
+                const [a, b] = edges.get(y) ?? [Infinity, -Infinity]
+                edges.set(y, [Math.min(a, q.left), Math.max(b, q.right)])
+              }
+            })
+          }
+        // Today is centred; later days begin at the right.
+        for (const [a, b] of edges.values())
+          if (item.matches('.info-entry') ? Math.abs(a - clip.left - (clip.right - b)) > 12 : clip.right - b > 12) lines.crooked.push([a - clip.left, clip.right - b])
+      }
       const text = inside.filter((c) => [...c.childNodes].some((n) => n.nodeType === 3 && n.data.trim()))
       return {
-        out: out.map((c) => c.className), covered,
+        out: out.filter((c) => !c.parentElement.closest('.info-cut .info-part')).map((c) => c.className), covered, lines,
+        parts: items.filter((c) => shown(c) && c.classList.contains('info-cut')).map((c) => c.dataset.part),
+        head: [...e.querySelectorAll('.cd-label, .cd-title, .cd-date')].filter(shown).length,
         size: Math.min(...text.filter((c) => c.closest('.info-today, .info-rest')).map((c) => parseFloat(getComputedStyle(c).fontSize))),
         rows: [...e.querySelectorAll('.info-row')].filter(shown).map((c) => c.textContent),
         today: [...e.querySelectorAll('.info-entry')].filter(shown).map((c) => c.textContent),
@@ -272,15 +290,22 @@ async function turnPages(page, { width, height }) {
     }))
     counts ??= panels.map((p) => Number(p.label.split('/')[1] ?? 1))
     for (const [i, p] of panels.entries()) {
-      const at = `panel ${i}, turn ${turn}: ${JSON.stringify(p)}`
-      assert.deepEqual([p.out, p.covered, p.cut], [[], [], false], at)
+      const at = `panel ${i}, turn ${turn}: ${JSON.stringify({ ...p, rows: undefined, today: undefined, lines: { ...p.lines, whole: undefined, hidden: undefined } })}`
+      assert.deepEqual([p.out, p.covered, p.cut, p.head], [[], [], false, 3], at)
+      assert.deepEqual([p.lines.cut, p.lines.crooked], [[], []], at)
+      p.lines.whole.forEach((l) => seen[i].lines.add(l).size && seen[i].all.add(l))
+      p.lines.hidden.forEach((l) => seen[i].all.add(l))
+      seen[i].parts.push(p.parts)
       assert.ok(p.size >= Math.min(0.028 * height, 0.02 * width) - 0.1, at)
       assert.equal(p.label, counts[i] > 1 ? `${(turn % counts[i]) + 1}/${counts[i]}` : '', at)
       p.rows.forEach((r) => seen[i].rows.add(r))
       seen[i].today.push(p.today)
     }
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/page-${counts.join('-')}-${width}-${turn}.png` })
-    if (turn + 1 >= Math.max(...counts)) return { seen, counts }
+    if (turn + 1 >= Math.max(...counts)) {
+      for (const x of seen) assert.deepEqual([...x.all].filter((l) => !x.lines.has(l)), [], 'every line was shown')
+      return { seen, counts }
+    }
     await page.clock.runFor(10_000)
   }
 }
@@ -312,6 +337,187 @@ test('more entries for one day than fit: they take turns too, and none is left o
   const { seen } = await turnPages(page, { width: 1920, height: 1080 })
   assert.equal(new Set(seen[1].today.flat()).size, 40)
   assert.equal(seen[1].rows.size, 2)
+  await page.close()
+})
+
+// Numbered words of uneven length, so that a missing or repeated one shows.
+const words = (n, w = 'מילה') => Array.from({ length: n }, (_, i) => `${w}${i % 7 ? '' : 'ארוכה'}${i}`).join(' ')
+const DUTY_HEAD = 'תאריך,תורנים,בוצע,מחליפים\n'
+const FOOD_HEAD = FOOD.split('\n').slice(0, 4).join('\n') + '\n'
+const HUGE = {
+  'today, among others': {
+    duty: `20/12/2026,ראשון,,\n20/12/2026,${words(400)},,${words(60, 'חילוף')}\n20/12/2026,אחרון,,\n21/12/2026,מחר,,\n22/12/2026,${LONG} + ${LONG},,${LONG}\n`,
+    food: `20/12/2026,,,אלפא,,,,,${words(300, 'מנה')}\n20/12/2026,,,בטא,,,,,סלט\n21/12/2026,,,גמא,,,,,עוגה\n`,
+  },
+  'a later day': {
+    duty: `20/12/2026,היום,,\n21/12/2026,מחר,,\n22/12/2026,${words(300)},,${LONG}\n23/12/2026,${LONG},,\n24/12/2026,סוף,,\n`,
+    food: `20/12/2026,,,היום,,,,,סלט\n21/12/2026,,,גמא,,,,,${words(300, 'מנה')}\n22/12/2026,,,דלתא,,,,,עוגה\n`,
+  },
+  'today and later, uneven': {
+    duty: `20/12/2026,${words(150)},,\n20/12/2026,קצר,,\n20/12/2026,${words(260, 'ב')},,${LONG}\n21/12/2026,${words(200, 'ג')},,\n22/12/2026,מחר,,\n23/12/2026,${words(90, 'ד')},,${words(90, 'ה')}\n`,
+    food: `20/12/2026,,,${words(120)},,,,,${words(150, 'מנה')}\n21/12/2026,,,גמא,,,,,${words(170, 'ג')}\n22/12/2026,,,דלתא,,,,,עוגה\n`,
+  },
+  'without spaces, and Latin': {
+    duty: `20/12/2026,${'Wm'.repeat(700)},,\n20/12/2026,אחרון,,\n21/12/2026,Alpha ${words(200, 'word')},,\n`,
+    food: `20/12/2026,,,אלפא,,,,,https://example.com/${'a1b2'.repeat(300)}\n21/12/2026,,,${'א'.repeat(900)},,,,,עוגה\n`,
+  },
+}
+for (const [width, height] of [[1920, 1080], [1280, 720], [1080, 1920], [1000, 900], [760, 500]])
+  for (const [where, sheet] of Object.entries(HUGE))
+    test(`oversized entry (${where}): all of it is shown in readable parts, and so is everything else, at ${width}x${height}`, async () => {
+      const page = await wall((q) => csv(q.request().url().includes(ID.duty) ? DUTY_HEAD + sheet.duty : FOOD_HEAD + sheet.food)(q), { width, height })
+      const { seen, counts } = await turnPages(page, { width, height })
+      for (const [i, text] of [sheet.food, sheet.duty].entries()) {
+        const days = text.trim().split('\n').map((l) => l.slice(0, 10))
+        assert.equal(new Set(seen[i].today.flat()).size, days.filter((d) => d === '20/12/2026').length)
+        assert.equal(seen[i].rows.size, days.filter((d) => d !== '20/12/2026').length)
+        // The parts have names.
+        const cut = seen[i].parts.slice(0, counts[i])
+        assert.ok(cut.flat().every((x) => /^חלק \d+\/\d+$/.test(x)), cut.join())
+        if (where === 'a later day') assert.ok(seen[i].today.every((t) => t.length === 1 && t[0].startsWith('היום')), 'today stays')
+      }
+      assert.ok(seen.some((x) => x.parts.flat().length), 'something was shown in parts')
+      await page.close()
+    })
+
+test('parts of an entry: in order, 10 seconds each, others in between, and the cycle starts over', async () => {
+  const page = await wall((q) => csv(q.request().url().includes(ID.duty) ? DUTY_HEAD + HUGE['today, among others'].duty : FOOD_HEAD + HUGE['a later day'].food)(q), { width: 1280, height: 720 })
+  const state = () => right(page).evaluate((q) => [q.querySelector('.info-page').textContent, [...q.querySelectorAll('.info-entry')].filter((x) => x.getClientRects().length).map((x) => x.dataset.part && x.classList.contains('info-cut') ? x.dataset.part : x.textContent).join()])
+  // Stop the clock right after a turn, then go to the start of the cycle.
+  await page.clock.pauseAt(new Date('2026-12-20T08:01:00Z'))
+  const settled = await state()
+  for (let i = 0; (await state())[0] === settled[0]; i++) { assert.ok(i < 101); await page.clock.runFor(100) }
+  for (let i = 0; !(await state())[0].startsWith('1/'); i++) { assert.ok(i < 200); await page.clock.runFor(10_000) }
+  const first = await state()
+  const count = Number(first[0].split('/')[1])
+  const turns = [first]
+  for (let i = 1; i < count; i++) {
+    await page.clock.runFor(9_900)
+    assert.deepEqual(await state(), turns.at(-1), 'not yet')
+    await page.clock.runFor(100)
+    turns.push(await state())
+    assert.equal(turns.at(-1)[0], `${i + 1}/${count}`)
+  }
+  const parts = turns.map((t) => t[1].match(/^חלק (\d+)\/(\d+)$/)).filter(Boolean)
+  assert.ok(parts.length > 3)
+  assert.deepEqual(parts.map((m) => m[1]), Array.from({ length: Number(parts[0][2]) }, (_, i) => String(i + 1)))
+  let run = 0
+  for (const [, t] of [...turns, ...turns]) { run = t.startsWith('חלק') ? run + 1 : 0; assert.ok(run <= 3, 'others in between') }
+  assert.ok(turns.some((t) => t[1] === 'ראשון') && turns.some((t) => t[1] === 'אחרון'))
+  await page.clock.runFor(10_000)
+  assert.deepEqual(await state(), first, 'starts over')
+  await page.clock.runFor(30_000)
+  const before = await state()
+  assert.equal(before[0], `4/${count}`)
+  await right(page).locator('.info').evaluate((e) => e.style.removeProperty('--fit'))
+  await page.setViewportSize({ width: 1280, height: 719 }) // sized again: goes on from there
+  const refitted = () => right(page).locator('.info').evaluate((e) => e.style.getPropertyValue('--fit') !== '')
+  for (let i = 0; !(await refitted()); i++) { assert.ok(i < 60, 'sized again'); await page.waitForTimeout(50) } // (waitForFunction needs the page's clock, which stands still)
+  assert.match((await state())[0], /^4\//)
+  await page.close()
+})
+
+test('two oversized entries take turns with each other: three parts at a time, each complete and in order', async () => {
+  const page = await wall((q) => (q.request().url().includes(ID.duty) ? csv(`${DUTY_HEAD}20/12/2026,${words(200)},,\n20/12/2026,${words(200, 'ב')},,\n21/12/2026,מחר,,\n`)(q) : sheets(q)), { width: 1280, height: 720 })
+  const { seen, counts } = await turnPages(page, { width: 1280, height: 720 })
+  const turns = seen[1].today.map((t, i) => [t[0].startsWith('ב') ? 'b' : 'a', ...seen[1].parts[i][0].match(/\d+/g).map(Number)])
+  assert.equal(turns.length, counts[1])
+  const start = turns.findIndex((t) => t[0] === 'a' && t[1] === 1)
+  const cycle = [...turns.slice(start), ...turns.slice(0, start)]
+  assert.equal(cycle.slice(0, 7).map((t) => t[0]).join(''), 'aaabbba')
+  for (const x of ['a', 'b']) {
+    const mine = cycle.filter((t) => t[0] === x)
+    assert.deepEqual(mine.map((t) => t[1]), Array.from({ length: mine[0][2] }, (_, i) => i + 1))
+  }
+  await page.close()
+})
+
+test('a food entry in parts says whose it is', async () => {
+  const page = await wall((q) => (q.request().url().includes(ID.food) ? csv(FOOD_HEAD + HUGE['today, among others'].food)(q) : sheets(q)), { width: 1280, height: 720 })
+  assert.match(await left(page).locator('.info-entry.info-cut').evaluate((e) => getComputedStyle(e, '::after').content), /data-who|אלפא/)
+  assert.equal(await left(page).locator('.info-entry.info-cut').getAttribute('data-who'), 'אלפא')
+  await page.close()
+})
+
+test('one unbroken name does not put an ordinary week in turns', async () => {
+  const name = 'WMWMWMWMWMWMWMWMWMWMWMWM'
+  const page = await wall((q) => (q.request().url().includes(ID.duty) ? csv(`${DUTY_HEAD}20/12/2026,אלפא,,\n21/12/2026,${name},,\n22/12/2026,בטא,,\n23/12/2026,גמא,,\n24/12/2026,דלתא,,\n`)(q) : csv(FOOD_HEAD + '20/12/2026,,,אלפא,,,,,סלט\n')(q)), { width: 1920, height: 1080 })
+  const { seen, counts } = await turnPages(page, { width: 1920, height: 1080 })
+  assert.deepEqual([counts[1], seen[1].rows.size], [1, 4])
+  await page.close()
+})
+
+test('a failed refresh in the middle of an oversized entry: goes on from there, with the notes, and still shows everything', async () => {
+  let fail = false
+  const sheet = HUGE['today, among others'].duty + 'בלי תאריך,אלפא,,\n'
+  const number = async () => Number((await label()).split('/')[0])
+  const page = await wall((q) => (fail ? q.abort() : csv(q.request().url().includes(ID.duty) ? DUTY_HEAD + sheet : FOOD)(q)), { width: 1280, height: 720 })
+  await page.clock.pauseAt(new Date('2026-12-20T08:01:00Z'))
+  const label = () => right(page).locator('.info-page').textContent()
+  fail = true
+  let last = 0
+  for (let i = 0; !(await right(page).getByText('העדכון האחרון נכשל').count()); i++) {
+    assert.ok(i < 60, 'the refresh fails')
+    last = await number()
+    await page.clock.runFor(10_000)
+    await page.waitForTimeout(30)
+  }
+  assert.ok(last > 1 && [last, last + 1].includes(await number()), `${last} -> ${await label()}`)
+  // From the first page on, all of it, now with two notes taking room.
+  for (let i = 0; !(await label()).startsWith('1/'); i++) { assert.ok(i < 200); await page.clock.runFor(10_000) }
+  await page.clock.runFor(0)
+  const words = new Set()
+  for (let i = 0; i < Number((await label()).split('/')[1]); i++) {
+    const now = await right(page).evaluate((q) => {
+      const box = q.querySelector('.info').getBoundingClientRect()
+      const cut = q.querySelector('.info-entry.info-cut .info-part')
+      const notes = [...q.querySelectorAll('.info-note')].every((x) => x.getBoundingClientRect().bottom <= box.bottom + 1)
+      if (!cut) return { notes, words: [] }
+      const clip = cut.getBoundingClientRect()
+      const words = []
+      const walk = document.createTreeWalker(cut, NodeFilter.SHOW_TEXT)
+      while (walk.nextNode()) for (const w of walk.currentNode.data.matchAll(/\S+/g)) {
+        const r = document.createRange(); r.setStart(walk.currentNode, w.index); r.setEnd(walk.currentNode, w.index + w[0].length)
+        if ([...r.getClientRects()].every((c) => c.top >= clip.top - 1 && c.bottom <= clip.bottom + 1)) words.push(w[0])
+      }
+      return { notes, words }
+    })
+    assert.ok(now.notes)
+    now.words.forEach((w) => words.add(w))
+    await page.clock.runFor(10_000)
+  }
+  assert.equal([...words].filter((w) => /\d$/.test(w)).length, 460)
+  await page.close()
+})
+
+for (const [width, height] of [[721, 481], [2560, 481], [721, 1600]])
+  test(`the smallest wall window, ${width}x${height}: an oversized entry and a note still fit`, async () => {
+    const note = (row) => row + 'בלי תאריך,,,אלפא,,,,,\n'
+    const page = await wall((q) => csv(q.request().url().includes(ID.duty) ? DUTY_HEAD + HUGE['today and later, uneven'].duty + 'בלי תאריך,אלפא,,\n' : note(FOOD_HEAD + HUGE['today and later, uneven'].food))(q), { width, height })
+    assert.equal(await page.locator('.info-note').count(), 2)
+    await turnPages(page, { width, height })
+    await page.close()
+  })
+
+test('from a wall to a phone size and back: nothing stays hidden or cut', async () => {
+  const page = await wall((q) => csv(q.request().url().includes(ID.duty) ? DUTY_HEAD + HUGE['today, among others'].duty : FOOD_HEAD + HUGE['a later day'].food)(q), { width: 1280, height: 720 })
+  assert.ok(await page.locator('.info-cut').count())
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.waitForFunction(() => !document.querySelector('.info-cut, .info-off'))
+  assert.deepEqual(await page.locator('.info-page').allTextContents(), ['', ''])
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.locator('.info-cut').first().waitFor()
+  await turnPages(page, { width: 1280, height: 720 })
+  await page.close()
+})
+
+test('phone: an oversized entry is not divided, it scrolls', async () => {
+  const page = await open({ user: MEMBER, docs: infoDocs({ stream: 'duty' }) }, csv(DUTY_HEAD + HUGE['today, among others'].duty), { width: 390, height: 844 })
+  await page.clock.setFixedTime(new Date('2026-12-20T08:00:00Z'))
+  await page.reload()
+  await right(page).locator('.info-entry').nth(2).waitFor({ state: 'attached' })
+  assert.equal(await right(page).locator('.info-cut, .info-off').count(), 0)
+  assert.ok(await right(page).locator('.info').evaluate((e) => { e.scrollTo(0, e.scrollHeight); return e.querySelector('.info-row:last-child').getBoundingClientRect().bottom <= e.getBoundingClientRect().bottom + 1 }))
   await page.close()
 })
 
@@ -409,9 +615,12 @@ for (const [width, height] of [[390, 844], [320, 568], [844, 390]])
         await page.evaluate(() => document.activeElement?.blur())
         for (let i = 0; i < 15 && !(await info.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press('Tab')
         assert.ok(await info.evaluate((e) => e === document.activeElement), 'reached with Tab')
+        // One press each. Chrome sometimes drops a key pressed while the last scroll is still ending (on any page), so wait for that.
+        await info.evaluate((e) => { e.ended = 0; e.addEventListener('scrollend', () => e.ended++) })
         for (const [key, there] of [['Home', (x) => x.top <= 1], ['End', (x) => x.end && x.last]]) {
+          const ended = await info.evaluate((e) => e.ended)
           await page.keyboard.press(key)
-          await assert.doesNotReject(async () => { for (let i = 0; ; i++) { if (there(await state())) return; if (i > 40) throw new Error(key); await page.waitForTimeout(50) } })
+          await assert.doesNotReject(async () => { for (let i = 0; ; i++) { if (there(await state()) && (await info.evaluate((e) => e.ended)) > ended) return; if (i > 40) throw new Error(key); await page.waitForTimeout(50) } })
         }
       }
       assert.equal(await page.evaluate(() => document.scrollingElement.scrollTop), 0, 'the page itself stays')

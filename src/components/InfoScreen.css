@@ -1,5 +1,5 @@
 /* The food and duty quadrants: a countdown screen (CountdownScreen.css) with names in place of the clock.
-   --fit and --fit-rest are set in InfoScreen.tsx. */
+   --fit, --fit-rest and what is showing are set in useInfoFit.ts. */
 .info-frame { position: relative; width: 100%; height: 100%; overflow: hidden; }
 .info-more { display: none; }
 .info-has-more .info-more {
@@ -16,7 +16,6 @@
 }
 /* The smallest readable sizes on a wall display. min(): a narrow window is limited by its width. */
 .cd.info { --least: min(2.8vh, 2vw); --least-name: min(3.4vh, 2.4vw); overflow-wrap: break-word; }
-.cd.info-dense { --least: 0px; --least-name: 0px; }
 .info .info-off { display: none; }
 /* Which part of a long week is showing, e.g. 2/3; beside the label. */
 .info-page {
@@ -53,7 +52,8 @@
   background: var(--panel);
 }
 .info-entry { width: 100%; }
-.info-entry > span { display: block; text-wrap: balance; }
+.info-part { display: contents; }
+.info-entry .info-part > span { display: block; text-wrap: balance; }
 .info-entry .info-people { font-size: max(var(--least-name), var(--size)); font-weight: 700; line-height: 1.1; color: var(--accent); }
 .info-entry .info-extra { margin-top: 0.15em; font-size: max(var(--least), calc(0.6 * var(--size))); font-weight: 700; line-height: 1.2; }
 .info-empty { font-size: max(var(--least), calc(0.7 * var(--size))); font-weight: 700; line-height: 1.2; text-wrap: balance; }
@@ -86,6 +86,20 @@
 .info-row .info-extra.info-unbroken { flex: 1 1 8em; }
 .info-none { justify-content: center; font-weight: 700; }
 .info-note { font-size: max(var(--least), 0.85em); font-weight: 700; color: var(--accent); text-shadow: 0 0 0.6cqmin rgba(0, 0, 0, 0.6); }
+
+/* An entry too long for the display, a few whole lines at a time (--skip, --show). The day stays beside them. */
+.info-cut { overflow-wrap: anywhere; line-height: 1.4; }
+.info-cut .info-part { display: block; height: var(--show); overflow: hidden; }
+.info-cut .info-part > :first-child { margin-top: var(--skip); }
+.info-cut .info-part > span { display: block; line-height: 1.4; text-wrap: wrap; } /* room for the parts of letters below the line */
+.info-cut .info-person { display: inline; }
+.info-cut::after { content: attr(data-part); font-size: max(var(--least), 0.8em); font-weight: 700; color: var(--accent); }
+.info-cut[data-who]::after { content: attr(data-who) ' · ' attr(data-part); }
+.info-entry.info-cut::after { display: block; font-size: var(--least); }
+.info-row.info-cut { display: grid; grid-column: 1 / -1; grid-template-columns: 6.2em minmax(0, 1fr); align-items: start; } /* fixed: the lines must not depend on the part's name */
+.info-row.info-cut::after { grid-column: 1; white-space: nowrap; }
+.info-row.info-cut .info-part { grid-area: 1 / 2 / span 2 / auto; }
+.info-row.info-cut .info-extra { text-align: start; }
 
 @container (max-aspect-ratio: 4/5) {
   .info-today { --name: 13cqw; width: 100%; padding: 2.5cqw 3cqw; }

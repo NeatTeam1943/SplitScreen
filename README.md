@@ -105,7 +105,7 @@ A mentor chooses in the admin panel, under InfoBoard, whether each one replaces 
 - **תורנים**: columns A:D with the headers תאריך, תורנים, בוצע, מחליפים. Shows today and the days left until Saturday; join names with `+`.
 - **food**: columns A:I, headers in row 4: one תאריך, two pairs of שם פרטי with שם משפחה beside it, and one מה מביאים (accepted variants are listed in `src/infoBoard.ts`). Other and hidden columns are ignored, and nothing to the right of I is requested. Shows today and the days left until Saturday. If the headers don't match exactly nothing is shown, and the InfoBoard tab lists the ones found.
 - Dates are DD/MM/YYYY; "today" is the date in Israel. Sheets are read again every 5 minutes.
-- Text has a smallest size. If the week doesn't fit, a phone scrolls the panel; a wall display shows the days in turns, 10 seconds each, with the page number (such as 2/3) in the corner. Today stays on screen, unless its own entries don't fit; then they take turns too.
+- Text has a smallest size. If the week doesn't fit, a phone scrolls the panel; a wall display shows the days in turns, 10 seconds each, with the page number (such as 2/3) in the corner. Today stays on screen, unless its own entries don't fit; then they take turns too. An entry too long even for a page of its own is shown in parts of up to four lines (such as "חלק 2/5"); other pages come up between them, usually after three parts (more in a row if there is nothing else to show, or where the cycle starts over).
 
 ## Usage
 
