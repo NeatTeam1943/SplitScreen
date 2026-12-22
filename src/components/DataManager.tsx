@@ -10,37 +10,11 @@ import {
   type Settings,
   type TimerEvent,
 } from '../data'
+import { bdayFromIsraeli, bdayToIsraeli, fromIsraeli, toIsraeli } from '../dates'
 import './UserManager.css'
 import './DataManager.css'
 
 export type DataTab = Board | 'birthdays'
-
-// Israeli format: DD/MM/YYYY HH:mm (24h). Native date pickers follow the browser
-// language and can't be forced, so these are plain text fields.
-const p2 = (n: number) => String(n).padStart(2, '0')
-const toIsraeli = (iso: string) => {
-  const d = new Date(iso)
-  if (isNaN(d.getTime())) return ''
-  return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`
-}
-// Returns an ISO string, or '' if the text isn't a valid date.
-const fromIsraeli = (v: string) => {
-  const m = v.trim().match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})(?:\s+(\d{1,2}):(\d{2}))?$/)
-  if (!m) return ''
-  const [d, mo, y, h = 0, mi = 0] = m.slice(1).map(Number)
-  const date = new Date(y, mo - 1, d, h, mi)
-  const ok = date.getFullYear() === y && date.getMonth() === mo - 1 && date.getDate() === d && h < 24 && mi < 60
-  return ok ? date.toISOString() : ''
-}
-// Birthdays are stored as "MM-DD" (older entries may be "YYYY-MM-DD").
-const bdayToIsraeli = (s: string) => (s && s.length >= 5 ? `${s.slice(-2)}/${s.slice(-5, -3)}` : '')
-const bdayFromIsraeli = (v: string) => {
-  const m = v.trim().match(/^(\d{1,2})[/.](\d{1,2})$/)
-  if (!m) return ''
-  const d = +m[1], mo = +m[2]
-  const ok = mo >= 1 && mo <= 12 && d >= 1 && d <= new Date(2000, mo, 0).getDate()
-  return ok ? `${p2(mo)}-${p2(d)}` : ''
-}
 
 // Mentor-only editor for the timer lists and birthdays.
 function DataManager({ tab }: { tab: DataTab }) {

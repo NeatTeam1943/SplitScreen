@@ -1,0 +1,47 @@
+// Shared state for the Firebase fakes. Tests seed it with window.__seed (addInitScript)
+// and inspect/drive it through window.__fake.
+export interface FakeUser {
+  uid: string
+  email: string
+  displayName: string
+}
+type Doc = Record<string, unknown>
+interface Seed {
+  user?: FakeUser | null
+  nextUser?: FakeUser
+  popupError?: string
+  authHangs?: boolean
+  legacyRules?: boolean // events need sign-in: what production enforces until the new rules are published
+  docs?: Record<string, Record<string, Doc>>
+}
+const seed: Seed = (window as unknown as { __seed?: Seed }).__seed ?? {}
+
+export const state = {
+  auth: { currentUser: seed.user ?? null },
+  authListeners: new Set<(u: FakeUser | null) => void>(),
+  authHangs: seed.authHangs ?? false,
+  nextUser: seed.nextUser ?? null,
+  popupError: seed.popupError ?? null,
+  popupCalls: [] as Record<string, string>[],
+  legacyRules: seed.legacyRules ?? false,
+  docs: (seed.docs ?? {}) as Record<string, Record<string, Doc>>,
+  denied: [] as string[], // every rejected read/write, as "op collection/id"
+  writes: [] as { op: string; path: string; data?: Doc }[],
+}
+export const notifyAuth = () => state.authListeners.forEach((l) => l(state.auth.currentUser))
+;(window as unknown as { __fake: unknown }).__fake = state
+
+// Hand-written mirror of firestore.rules. It checks that the UI copes with the
+// policy; it is NOT a test of firestore.rules itself (that needs the emulator).
+const role = () => state.docs.users?.[state.auth.currentUser?.uid ?? '']?.role
+export const allowed = (op: 'read' | 'write', col: string, id: string) => {
+  const signedIn = !!state.auth.currentUser
+  const mentor = role() === 'mentor'
+  const team = mentor || role() === 'teammember'
+  if (col === 'users') return mentor || (signedIn && id === state.auth.currentUser!.uid)
+  if (op === 'write') return mentor && ['birthdays', 'events', 'settings', 'stream'].includes(col)
+  if (col === 'events') return signedIn || !state.legacyRules
+  if (col === 'birthdays' || col === 'settings') return team
+  if (col === 'stream' || col === 'timers') return signedIn
+  return false
+}
