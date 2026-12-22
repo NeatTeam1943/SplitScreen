@@ -101,3 +101,10 @@ for (const [width, height] of [[1920, 1080], [1920, 1032], [1366, 768], [1280, 7
     }
   })
 }
+
+for (const [link, src] of [['https://www.twitch.tv/videos/123456', 'video=123456'], ['https://twitch.tv/somechannel', 'channel=somechannel']])
+  test(`Twitch link ${src}`, async () => {
+    const page = await app.open({ user: MENTOR, docs: { ...docs(), stream: { link: { link } } } })
+    assert.ok((await page.locator('.stream-iframe').getAttribute('src')).includes(src))
+    await page.close()
+  })

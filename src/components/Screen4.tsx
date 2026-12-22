@@ -9,7 +9,9 @@ interface StreamData {
 }
 
 function Screen4() {
-  const [embedUrl, setEmbedUrl] = useState<string | null>(null)
+  // Kept apart, so a late answer from The Blue Alliance can't replace the configured link.
+  const [linkUrl, setLinkUrl] = useState<string | null>(null)
+  const [autoUrl, setEmbedUrl] = useState<string | null>(null)
   const [currentStreamIndex, setCurrentStreamIndex] = useState<number>(0)
   const [availableStreams, setAvailableStreams] = useState<Webcast[]>([])
   const [statusMessage, setStatusMessage] = useState<string>('Loading streams...')
@@ -27,7 +29,7 @@ function Screen4() {
     }
 
     // Twitch URL patterns
-    const twitchChannelRegex = /twitch\.tv\/([a-zA-Z0-9_]+)/
+    const twitchChannelRegex = /twitch\.tv\/(?!videos\/)([a-zA-Z0-9_]+)/
     const twitchMatch = url.match(twitchChannelRegex)
     if (twitchMatch) {
       return `https://player.twitch.tv/?channel=${twitchMatch[1]}&parent=${window.location.hostname}&muted=false`
@@ -54,15 +56,7 @@ function Screen4() {
         if (link && link.length > 0) {
           // Firebase link takes priority - use it
           setUseFirebaseStream(true)
-          const embed = convertToEmbedUrl(link)
-          if (embed) {
-            setEmbedUrl(embed)
-            setStatusMessage('Using Firebase stream')
-            setIsLoading(false)
-          } else {
-            setStatusMessage('Invalid stream URL in Firebase')
-            setEmbedUrl(null)
-          }
+          setLinkUrl(convertToEmbedUrl(link))
         } else {
           // No Firebase link - fall back to TBA
           setUseFirebaseStream(false)
@@ -188,6 +182,9 @@ function Screen4() {
     }
   }, [availableStreams.length, moveToNextStream, useFirebaseStream])
 
+  const embedUrl = useFirebaseStream ? linkUrl : autoUrl
+  const message = useFirebaseStream ? 'Invalid stream URL in Firebase' : statusMessage
+
   return (
     <div className="screen screen4">
       {isLoading && !useFirebaseStream ? (
@@ -222,7 +219,7 @@ function Screen4() {
         <div className="no-stream">
           <div className="no-stream-content">
             <div className="stream-icon">📺</div>
-            <p>{statusMessage || 'No live streams available'}</p>
+            <p>{message || 'No live streams available'}</p>
             <p className="stream-hint">
               {useFirebaseStream 
                 ? 'Add a valid YouTube or Twitch link in Firebase' 
