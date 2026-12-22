@@ -1,8 +1,8 @@
-import { upcomingEvents, useCollection, useNow, type TimerEvent } from '../data'
+import { upcomingEvents, useNow, useTimerEvents } from '../data'
 import CountdownScreen from './CountdownScreen'
 
 function Screen2() {
-  const { rows, error, loading } = useCollection<TimerEvent>('events')
+  const { rows, error, loading } = useTimerEvents()
   const items = upcomingEvents(rows, 'frc', useNow(60000))
   return (
     <CountdownScreen

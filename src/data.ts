@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { collection, onSnapshot } from 'firebase/firestore'
 import { loadErrorMessage } from './authErrors'
-import { db } from './firebase/config'
+import { db, publicDb } from './firebase/config'
 import { useSession } from './roles'
 
 export type Board = 'frc' | 'ftc'
@@ -42,6 +42,27 @@ export function useCollection<T>(name: string, enabled = true) {
   const usable = current || (state?.name === name && name === 'events')
   const rows: T[] = usable ? state.rows : NO_ROWS
   return { rows, error: current ? state.error : null, loading: enabled && !current && rows.length === 0 }
+}
+
+/**
+ * Dates for the two public timers. Read as a signed-out visitor, so they never wait for sign-in.
+ * If that is refused (e.g. the current firestore.rules are not published yet), read them as the
+ * signed-in user instead.
+ */
+export function useTimerEvents() {
+  const [rows, setRows] = useState<TimerEvent[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(
+    () =>
+      onSnapshot(
+        collection(publicDb, 'events'),
+        (snap) => setRows(snap.docs.map((d) => ({ ...d.data(), id: d.id }) as TimerEvent)),
+        () => setFailed(true),
+      ),
+    [],
+  )
+  const own = useCollection<TimerEvent>('events', failed)
+  return failed ? own : { rows: rows ?? NO_ROWS, error: null, loading: rows === null }
 }
 
 export interface Upcoming {

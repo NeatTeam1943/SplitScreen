@@ -2,13 +2,13 @@
 import { allowed, state } from './state'
 
 type Data = Record<string, unknown>
-type Ref = { col: string; id?: string }
+type Ref = { col: string; id?: string; anon?: boolean } // anon: through an app without auth
 type Sub = { ref: Ref; next: (s: unknown) => void }
 const subs = new Set<Sub>()
 
-export const getFirestore = () => ({})
+export const getFirestore = (app: { name: string }) => ({ anon: app.name === 'public-timers' })
 export const serverTimestamp = () => 'now'
-export const collection = (_db: unknown, col: string): Ref => ({ col })
+export const collection = (db: { anon: boolean }, col: string): Ref => ({ col, anon: db.anon })
 export const doc = (a: Ref | object, col?: string, id?: string): Ref =>
   col ? { col, id } : { col: (a as Ref).col, id: `auto${Math.random().toString(36).slice(2)}` }
 
@@ -34,7 +34,7 @@ export const onSnapshot = (ref: Ref, next: (s: never) => void, err?: (e: Error) 
   }
   const sub: Sub = { ref, next: next as Sub['next'] }
   // Like the real SDK: a rejected listener is dead and never recovers by itself.
-  if (!allowed('read', ref.col, ref.id ?? '')) {
+  if (!allowed('read', ref.col, ref.id ?? '', ref.anon)) {
     const e = deny('read', ref)
     queueMicrotask(() => err?.(e))
     return () => {}

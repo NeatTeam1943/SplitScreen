@@ -38,7 +38,8 @@ export const notifyAuth = () => state.authListeners.forEach((l) => l(state.auth.
 // Hand-written mirror of firestore.rules. It checks that the UI copes with the
 // policy; it is NOT a test of firestore.rules itself (that needs the emulator).
 const role = () => state.docs.users?.[state.auth.currentUser?.uid ?? '']?.role
-export const allowed = (op: 'read' | 'write', col: string, id: string) => {
+export const allowed = (op: 'read' | 'write', col: string, id: string, anon = false) => {
+  if (anon) return op === 'read' && col === 'events' && !state.legacyRules
   const signedIn = !!state.auth.currentUser
   const mentor = role() === 'mentor'
   const team = mentor || role() === 'teammember'

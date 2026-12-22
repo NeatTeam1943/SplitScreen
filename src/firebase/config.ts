@@ -20,6 +20,11 @@ const app = initializeApp(firebaseConfig)
 export const auth = getAuth(app)
 export const db = getFirestore(app)
 
+// Always signed out, for the public timers only. On phones and Safari, getAuth() first loads a Google
+// script, and `db` waits for it, forever if a network filter swallows the request. This instance has
+// no auth to wait for, so the timers load regardless, and sign-in keeps its normal popup behaviour.
+export const publicDb = getFirestore(initializeApp(firebaseConfig, 'public-timers'))
+
 // Initialize Analytics (only in browser environment)
 let analytics: ReturnType<typeof getAnalytics> | null = null
 if (typeof window !== 'undefined') {
