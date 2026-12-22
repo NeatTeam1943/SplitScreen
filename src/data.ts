@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { collection, onSnapshot } from 'firebase/firestore'
+import { loadErrorMessage } from './authErrors'
 import { db } from './firebase/config'
+import { useSession } from './roles'
 
 export type Board = 'frc' | 'ftc'
 
@@ -18,18 +20,28 @@ export interface Birthday {
   date: string // "MM-DD" or "YYYY-MM-DD"
 }
 
+const NO_ROWS: never[] = []
+
+/**
+ * Live rows of a collection. Firestore ends a listener for good once it is refused, so this
+ * subscribes again whenever the signed-in user changes, and never returns rows (or an error)
+ * that belonged to another user. The timers' dates are public, so those stay up meanwhile.
+ */
 export function useCollection<T>(name: string, enabled = true) {
-  const [rows, setRows] = useState<T[]>([])
-  const [error, setError] = useState<string | null>(null)
+  const uid = useSession().user?.uid ?? null
+  const [state, setState] = useState<{ name: string; uid: string | null; rows: T[]; error: string | null } | null>(null)
   useEffect(() => {
     if (!enabled) return
     return onSnapshot(
       collection(db, name),
-      (snap) => setRows(snap.docs.map((d) => ({ ...d.data(), id: d.id }) as T)),
-      (e) => setError(e.message),
+      (snap) => setState({ name, uid, rows: snap.docs.map((d) => ({ ...d.data(), id: d.id }) as T), error: null }),
+      (e) => setState({ name, uid, rows: [], error: loadErrorMessage(e, uid !== null) }),
     )
-  }, [name, enabled])
-  return { rows, error }
+  }, [name, enabled, uid])
+  const current = state?.name === name && state.uid === uid
+  const usable = current || (state?.name === name && name === 'events')
+  const rows: T[] = usable ? state.rows : NO_ROWS
+  return { rows, error: current ? state.error : null, loading: enabled && !current && rows.length === 0 }
 }
 
 export interface Upcoming {

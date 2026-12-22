@@ -12,6 +12,8 @@ interface Seed {
   popupError?: string
   authHangs?: boolean
   legacyRules?: boolean // events need sign-in: what production enforces until the new rules are published
+  roleDelay?: number // ms before a user's own document (their role) loads
+  roleError?: string // code with which loading the role fails
   docs?: Record<string, Record<string, Doc>>
 }
 const seed: Seed = (window as unknown as { __seed?: Seed }).__seed ?? {}
@@ -24,6 +26,8 @@ export const state = {
   popupError: seed.popupError ?? null,
   popupCalls: [] as Record<string, string>[],
   legacyRules: seed.legacyRules ?? false,
+  roleDelay: seed.roleDelay ?? 0,
+  roleError: seed.roleError ?? null,
   docs: (seed.docs ?? {}) as Record<string, Record<string, Doc>>,
   denied: [] as string[], // every rejected read/write, as "op collection/id"
   writes: [] as { op: string; path: string; data?: Doc }[],

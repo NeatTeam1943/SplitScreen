@@ -7,15 +7,19 @@
 .app {
   width: 100vw;
   height: 100vh;
+  height: 100dvh; /* excludes a phone browser's address bar */
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .split-screen {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   width: 100%;
-  height: 100%;
+  flex: 1 1 0; /* whatever the top bar leaves */
+  min-height: 0;
   gap: 0;
 }
 
@@ -44,3 +48,19 @@
 .screen-wrapper.bottom-left {
   border-right: 2px solid rgba(0, 0, 0, 0.2);
 }
+
+/* Placeholder for a screen the visitor may not see (sizes follow the quadrant) */
+.locked-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2cqmin;
+  padding: 4cqmin;
+  text-align: center;
+  background: #1a1d2b;
+  color: #fff;
+}
+.locked-icon { font-size: clamp(24px, 16cqmin, 160px); line-height: 1; }
+.locked-title { font-size: clamp(18px, 10cqmin, 110px); font-weight: 800; line-height: 1.15; }
+.locked-reason { font-size: clamp(14px, 6cqmin, 64px); font-weight: 600; line-height: 1.3; color: #d5d9e8; max-width: 26em; }

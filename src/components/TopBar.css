@@ -1,0 +1,98 @@
+/* Sits above the grid, so it never covers a timer. Don't add transform/filter/backdrop-filter here:
+   they would trap the admin panel's fixed-position overlay inside the bar. */
+.topbar {
+  flex: none;
+  background: #10131f;
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.tb-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+}
+.tb-info {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.tb-brand {
+  font-weight: 700;
+  color: #b9bdca;
+  white-space: nowrap;
+}
+.tb-user {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.tb-name,
+.tb-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tb-name { font-weight: 700; min-width: 3em; }
+.tb-email { color: #b9bdca; flex-shrink: 3; min-width: 0; }
+.tb-role { color: #ffd54a; flex: none; white-space: nowrap; }
+.tb-tools,
+.tb-account {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.tb-btn {
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  background: #262b3d;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tb-btn:hover { background: #363d56; border-color: rgba(255, 255, 255, 0.5); }
+.tb-btn:focus-visible { outline: 3px solid #ffd54a; outline-offset: 1px; }
+.tb-btn:disabled { opacity: 0.6; cursor: default; }
+.tb-btn.tb-primary { background: #fff; color: #10131f; }
+.tb-btn.tb-primary:hover { background: #dfe4ff; }
+.tb-btn.tb-attention { background: #ffd54a; border-color: #ffd54a; color: #10131f; }
+.tb-narrow { display: none; }
+
+.tb-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 8px;
+  background: #8f1d1d;
+}
+.tb-error span { min-width: 0; overflow-wrap: anywhere; }
+
+@media (pointer: coarse) {
+  .tb-btn { min-height: 44px; min-width: 44px; }
+}
+@media (max-width: 1000px) {
+  .tb-email,
+  .tb-wide { display: none; }
+  .tb-narrow { display: inline; }
+}
+/* Phones, signed in: who you are on the first line, actions on the second. */
+@media (max-width: 640px) {
+  .tb-btn { padding-inline: 9px; font-size: 14px; }
+  .tb-brand { display: none; }
+  .tb-row:has(.tb-user) { flex-wrap: wrap; row-gap: 4px; }
+  .tb-row:has(.tb-user) .tb-account { flex: 1 0 100%; justify-content: flex-end; }
+}
+
+:fullscreen .tb-row { padding-block: 2px; }
+@media (pointer: fine) {
+  :fullscreen .tb-btn { min-height: 28px; padding-block: 2px; }
+}
