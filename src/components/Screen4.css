@@ -24,7 +24,7 @@
 
 .no-stream-content {
   text-align: center;
-  color: #666;
+  color: #fff;
   padding: 0 4cqmin;
 }
 
@@ -32,18 +32,19 @@
   font-size: 18cqmin;
   line-height: 1.2;
   margin-bottom: 2cqmin;
-  opacity: 0.5;
 }
 
 .no-stream-content p {
   font-size: 13.5cqmin;
+  font-weight: 700;
   line-height: 1.15;
   margin: 2cqmin 0;
 }
 
 .no-stream-content .stream-hint {
   font-size: 9cqmin;
-  opacity: 0.6;
+  font-weight: 600;
+  color: #d5d9e8;
 }
 
 .stream-info {

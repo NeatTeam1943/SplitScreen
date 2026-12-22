@@ -61,8 +61,8 @@
   font-size: 5cqmin;
   line-height: 1.2;
   text-wrap: balance;
-  font-weight: 600;
-  opacity: 0.85;
+  font-weight: 700;
+  text-shadow: 0 0 0.6cqmin rgba(0, 0, 0, 0.6); /* it sits on the logo pattern */
 }
 
 /* Clock panel */
@@ -93,7 +93,6 @@
   font-variant-numeric: tabular-nums;
   font-family: 'Consolas', 'Courier New', monospace;
   line-height: 1.1;
-  opacity: 0.95;
 }
 
 /* Upcoming list as compact rows */
@@ -129,10 +128,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.cd-li-when { flex: 0 0 auto; opacity: 0.85; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cd-li-when { flex: 0 0 auto; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cd-li-days { color: var(--accent); font-weight: 800; margin-left: 0.5em; }
 
-.cd-empty { margin: auto; font-size: 10cqmin; font-weight: 700; opacity: 0.8; }
+.cd-empty { margin: auto; font-size: 10cqmin; font-weight: 700; }
 
 /* Tall containers: width is the limit, so each upcoming row takes two lines. */
 @container (max-aspect-ratio: 4/5) {
@@ -165,6 +164,7 @@
   .cd-title { font-size: min(16cqh, 8.4cqw); -webkit-line-clamp: 3; }
   .cd-title-long { font-size: min(12.5cqh, 7cqw); }
   .cd-date { font-size: min(7cqh, 3.5cqw); text-align: left; }
+  .cd-head[dir='rtl'] .cd-date { text-align: right; }
   .cd-clock { grid-column: 2; grid-row: 2; padding: 2cqh 2.5cqw; border-radius: 4cqh; max-width: 52cqw; box-sizing: border-box; }
   .cd-days-num { font-size: min(33cqh, 16cqw); }
   .cd-ended { font-size: min(19cqh, 8cqw); }

@@ -14,6 +14,8 @@ interface Props {
 
 // Longer titles get a smaller size in wide quadrants so more of them fits.
 const LONG_TITLE = 20
+// A Hebrew title starts at the right, so its date should too.
+const HEBREW_FIRST = /^[^A-Za-z\u0590-\u05ff]*[\u0590-\u05ff]/
 
 function CountdownScreen({ theme, label, icon, items, emptyText, logo }: Props) {
   const now = useNow()
@@ -33,7 +35,7 @@ function CountdownScreen({ theme, label, icon, items, emptyText, logo }: Props) 
       </div>
       {next && t ? (
         <>
-          <div className="cd-head">
+          <div className="cd-head" dir={HEBREW_FIRST.test(next.title) ? 'rtl' : 'ltr'}>
             <div className={`cd-title${next.title.length > LONG_TITLE ? ' cd-title-long' : ''}`} dir="auto">{next.title}</div>
             <div className="cd-date" lang="he" dir="rtl">{hebrewDate(next.target)}</div>
           </div>

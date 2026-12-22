@@ -37,7 +37,7 @@ const DB = 'projects/splitscreen-8f8b3/databases/(default)'
 function firestoreStub(listens) {
   return async (route) => {
     const req = route.request()
-    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': '*' }
+    const cors = { 'access-control-allow-origin': new URL(url).origin, 'access-control-allow-credentials': 'true', 'access-control-expose-headers': 'x-http-session-id' }
     const chunk = (v) => ((s) => `${Buffer.byteLength(s)}\n${s}`)(JSON.stringify(v))
     if (req.method() === 'POST') {
       const body = new URLSearchParams(req.postData() ?? '')
@@ -88,21 +88,26 @@ test('timers load on a phone even when the Google sign-in script never answers',
 test('phone sign-in still opens the Google window with the account chooser', async () => {
   // A stand-in for Google's iframe helper: enough for the SDK to reach the point where it opens the window.
   const gapi = `(() => {
-    const iframe = { restyle: async () => {}, ping: (cb) => { cb(); return Promise.resolve() }, register() {}, send: (type, _m, cb) => cb([{ [type]: true }]) }
+    const iframe = { restyle: async () => {}, ping: (cb) => { cb(); return Promise.resolve() }, register() {}, send: (type, _m, cb) => setTimeout(() => { try { cb([{ [type]: true }]) } catch { /* the SDK always throws after a successful reply; the real helper swallows it */ } }) }
     window.gapi = { load: (_n, o) => o.callback(), iframes: { Iframe: function () {}, CROSS_ORIGIN_IFRAMES_FILTER: {}, getContext: () => ({ open: (_o, cb) => cb(iframe) }) } }
     window[new URL(document.currentScript.src).searchParams.get('onload')]()
   })()`
   const p = await phone((r) => r.fulfill({ contentType: 'text/javascript', body: gapi }))
   await p.ctx.route('https://identitytoolkit.googleapis.com/**', (r) =>
     r.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: { authorizedDomains: ['127.0.0.1'] } }))
-  await p.ctx.route('https://splitscreen-8f8b3.firebaseapp.com/**', (r) => r.fulfill({ contentType: 'text/html', body: 'stub' }))
+  let opened
+  const handler = new Promise((r) => (opened = r))
+  await p.ctx.route('https://splitscreen-8f8b3.firebaseapp.com/**', (r) => {
+    opened(new URL(r.request().url()))
+    return r.fulfill({ contentType: 'text/html', body: 'stub' })
+  })
   await p.page.getByText('Phone FRC').waitFor()
-  const [popup] = await Promise.all([
+  await Promise.all([
     p.page.waitForEvent('popup', { timeout: 10_000 }),
     p.page.getByRole('button', { name: 'Sign in with Google' }).tap(),
   ])
-  await popup.waitForURL(/__\/auth\/handler/, { timeout: 10_000 })
-  const q = new URL(popup.url()).searchParams
+  const { pathname, searchParams: q } = await handler
+  assert.equal(pathname, '/__/auth/handler')
   assert.equal(q.get('providerId'), 'google.com')
   assert.equal(JSON.parse(q.get('customParameters')).prompt, 'select_account')
   assert.equal(await p.page.getByRole('alert').count(), 0)

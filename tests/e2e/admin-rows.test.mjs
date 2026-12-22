@@ -163,7 +163,7 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 640, height: 360 }
       await inView(button, tab)
       await button.click()
       await page.locator(tab === 'Users' ? '.user-row' : tab === 'Stream' ? '.dm-row' : '.dm-item').first().waitFor()
-      await inView(page.getByRole('button', { name: 'Sign out' }), 'sign out')
+      await inView(page.getByRole('dialog').getByRole('button', { name: 'Sign out' }), 'sign out')
       await inView(page.getByRole('button', { name: 'Close' }), 'close')
       if (!['Stream', 'Users'].includes(tab)) {
         await inView(page.getByRole('button', { name: /\+ Add/ }), 'add')

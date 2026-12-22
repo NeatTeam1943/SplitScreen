@@ -23,7 +23,7 @@ const TABS: { key: Tab; icon: string; label: string; sub: string }[] = [
 ]
 
 // Single mentor-only entry point: one button, one panel, tabs for everything.
-function AdminPanel() {
+function AdminPanel({ onUnsaved }: { onUnsaved?: (count: number) => void }) {
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<Tab>('frc')
   // Held here because this component stays mounted when the tab changes or the panel closes.
@@ -39,6 +39,25 @@ function AdminPanel() {
 
   const current = TABS.find((t) => t.key === tab)!
   const unconfirmed = drafts.drafts.length
+
+  // The top bar can sign out or switch user too, which would lose the drafts as well.
+  useEffect(() => {
+    onUnsaved?.(unconfirmed)
+    return () => onUnsaved?.(0)
+  }, [onUnsaved, unconfirmed])
+
+  // Reload, close or navigate away: the browser asks first (in its own words). Only registered
+  // while there are drafts, so an unattended display is never held up by it.
+  const unsaved = unconfirmed > 0
+  useEffect(() => {
+    if (!unsaved) return
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = true // older browsers
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsaved])
 
   return (
     <>

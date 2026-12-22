@@ -3,6 +3,7 @@ import { useFullscreen } from '../fullscreen'
 import { useInstall } from '../install'
 import { canManageUsers, ROLE_LABELS, useSession } from '../roles'
 import AdminPanel from './AdminPanel'
+import ConfirmButton from './ConfirmButton'
 import './TopBar.css'
 
 /** False at first, true once `ms` have passed. */
@@ -20,6 +21,7 @@ function TopBar() {
   const fullscreen = useFullscreen()
   const install = useInstall()
   const slow = useAfter(4000)
+  const [unsaved, setUnsaved] = useState(0)
   const [dismissed, setDismissed] = useState<string | null>(null)
   const error = signInError ?? (roleError === dismissed ? null : roleError)
   const dismiss = () => (signInError ? clearSignInError() : setDismissed(roleError))
@@ -63,11 +65,11 @@ function TopBar() {
           )}
         </div>
         <div className="tb-account">
-          {canManageUsers(role) && <AdminPanel />}
+          {canManageUsers(role) && <AdminPanel onUnsaved={setUnsaved} />}
           {user ? (
             <>
-              <button className="tb-btn" onClick={signIn} disabled={busy}>Switch user</button>
-              <button className="tb-btn" onClick={signOut}>Sign out</button>
+              <ConfirmButton className="tb-btn" ask={`Lose ${unsaved} unsaved?`} skip={!unsaved} disabled={busy} onConfirm={signIn}>Switch user</ConfirmButton>
+              <ConfirmButton className="tb-btn" ask={`Lose ${unsaved} unsaved?`} skip={!unsaved} onConfirm={signOut}>Sign out</ConfirmButton>
             </>
           ) : status === 'signed-out' || slow ? (
             <button className="tb-btn tb-primary" onClick={signIn} disabled={busy}>Sign in with Google</button>
