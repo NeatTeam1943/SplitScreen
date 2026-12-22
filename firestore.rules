@@ -15,6 +15,7 @@
           && get(userDoc()).data.role in ['teammember', 'mentor'];
       }
   
+      // Signed out: events (the timers) only.
       // Roles: none (everything but birthdays), teammember (+ birthdays), mentor (+ manage users)
       match /users/{uid} {
         allow read: if signedIn() && (request.auth.uid == uid || isMentor());
@@ -36,8 +37,10 @@
   
       // Everything else the app reads. Listed explicitly: a catch-all read rule
       // would also expose birthdays and users, since matching rules are OR'd.
+      // Public: the two countdown timers show to anyone who opens the link, before signing in.
+      // Keep private details out of event titles.
       match /events/{id} {
-        allow read: if signedIn();
+        allow read: if true;
         allow write: if isMentor();
       }
       match /settings/{id} {

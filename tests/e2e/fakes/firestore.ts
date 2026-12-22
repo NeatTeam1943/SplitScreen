@@ -23,7 +23,15 @@ const docSnap = (col: string, id: string) => {
 const snap = (r: Ref) =>
   r.id ? docSnap(r.col, r.id) : { docs: Object.keys(state.docs[r.col] ?? {}).map((id) => docSnap(r.col, id)) }
 
+const roleFailure = (ref: Ref) =>
+  ref.col === 'users' && ref.id && state.roleError ? Object.assign(new Error('failed'), { code: state.roleError }) : null
+
 export const onSnapshot = (ref: Ref, next: (s: never) => void, err?: (e: Error) => void) => {
+  const failure = roleFailure(ref)
+  if (failure) {
+    queueMicrotask(() => err?.(failure))
+    return () => {}
+  }
   const sub: Sub = { ref, next: next as Sub['next'] }
   // Like the real SDK: a rejected listener is dead and never recovers by itself.
   if (!allowed('read', ref.col, ref.id ?? '')) {
@@ -36,6 +44,9 @@ export const onSnapshot = (ref: Ref, next: (s: never) => void, err?: (e: Error) 
   return () => void subs.delete(sub)
 }
 export const getDoc = async (ref: Ref) => {
+  if (ref.col === 'users' && state.roleDelay) await new Promise((r) => setTimeout(r, state.roleDelay))
+  const failure = roleFailure(ref)
+  if (failure) throw failure
   if (!allowed('read', ref.col, ref.id!)) throw deny('read', ref)
   return docSnap(ref.col, ref.id!)
 }

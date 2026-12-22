@@ -4,10 +4,22 @@ A 4-way split screen display application featuring team timers, birthday trackin
 
 ## Features
 
-- **Screen 1:** FTC Team Mechanic Makers 17056 styled timer with Firebase end date
-- **Screen 2:** FRC Team NeatTeam 1943 styled timer with Firebase end date
-- **Screen 3:** Birthday tracker with Firebase birthdays list, showing next birthday countdown
-- **Screen 4:** YouTube/Twitch stream embed from Firebase link
+- **Top left:** FTC countdown (Mechanic Makers 17056)
+- **Top right:** FRC countdown (NeatTeam 1943)
+- **Bottom left:** next birthdays
+- **Bottom right:** YouTube/Twitch live stream
+- **Top bar:** sign in / switch user / sign out, full screen, install, and the admin panel for mentors
+
+### Who sees what
+
+| Visitor | Timers | Live stream | Birthdays | Admin panel |
+| --- | --- | --- | --- | --- |
+| Not signed in | yes | - | - | - |
+| Signed in, not approved yet (`none`) | yes | yes | - | - |
+| Team member (`teammember`) | yes | yes | yes | - |
+| Mentor (`mentor`) | yes | yes | yes | yes |
+
+A mentor approves people in the admin panel under Users. Because the timers are public, keep private details out of event titles.
 
 ## Firebase Setup
 
@@ -19,18 +31,29 @@ Your Firebase config is already set in `src/firebase/config.ts`. Make sure your 
 
 Create the following collections in Firestore:
 
-#### Collection: `timers`
-- **Document ID:** `screen1`
+Mentors edit all of this in the admin panel; the structure is listed for reference.
+
+#### Collection: `events` (publicly readable)
+- **Document ID:** (auto-generated)
   ```json
   {
-    "endDate": "2024-12-31T23:59:59Z"  // ISO date string
+    "board": "frc",                      // "frc" or "ftc"
+    "title": "District event",
+    "date": "2027-03-01T07:00:00.000Z",  // ISO date string
+    "holdHours": 2                       // optional: how long to stay on screen afterwards
   }
   ```
-- **Document ID:** `screen2`
+
+#### Collection: `users`
+- **Document ID:** the Firebase Auth uid; created on first sign-in with role `none`
   ```json
-  {
-    "endDate": "2024-12-31T23:59:59Z"  // ISO date string
-  }
+  { "email": "a@example.com", "name": "Alice", "role": "none" }  // none, teammember or mentor
+  ```
+
+#### Collection: `settings`
+- **Document ID:** `birthdays`
+  ```json
+  { "holdHours": 2 }  // how long birthdays stay on screen
   ```
 
 #### Collection: `birthdays`
@@ -61,23 +84,25 @@ Create the following collections in Firestore:
     "link": "https://www.twitch.tv/CHANNEL_NAME"
   }
   ```
-  Leave empty or don't create the document to show black screen.
+  Leave empty or don't create the document to show live streams found by The Blue Alliance.
 
 ### 3. Enable Firestore
 
 1. Go to [Firebase Console](https://console.firebase.google.com/)
 2. Select your project
 3. Go to Firestore Database
-4. Create database → Start in test mode (or configure security rules for production)
+4. Create the database in production mode and publish `firestore.rules` (see [Hosting & login](#hosting--login)); never use test mode, it makes birthdays and users public
 
 ## Usage
 
 1. Install dependencies: `npm install`
 2. Start dev server: `npm run dev`
-3. The app will automatically connect to Firebase and display:
-   - Real-time countdown timers for both teams
-   - Next birthday countdown (combines multiple birthdays on same day)
-   - Live stream if link is provided in Firebase
+3. Tests: `npm test` (logic) and `npm run test:e2e` (browser; expects Playwright with Chromium to be available on the machine)
+
+### Full screen and installing
+
+- The page tries to go full screen when it opens. Browsers normally only allow that after a tap, so it then offers a **Tap for full screen** button. iPhone Safari has no full screen for pages; there, use Share → Add to Home Screen.
+- **Install app** appears in the top bar in Chrome and Edge once the browser offers it (also in the address bar). In Safari on a Mac use File → Add to Dock. The app always loads from the network; it does not work offline.
 
 Currently, two official plugins are available:
 
@@ -154,4 +179,11 @@ export default defineConfig([
 - Hosted on GitHub Pages; every push to `master` redeploys (`.github/workflows/deploy.yml`). No local server needed.
 - Repo secret `VITE_TBA_API_KEY` is used at build time.
 - Login: Firebase Auth with Google. Enable it in Firebase Console → Authentication → Sign-in method, and add the Pages domain (`neatteam1943.github.io`) under Authentication → Settings → Authorized domains.
-- Real protection is `firestore.rules` (only listed emails can read; no client writes). Edit the email list, then publish it in Firebase Console → Firestore → Rules (or `firebase deploy --only firestore:rules`).
+- The real protection is `firestore.rules`: signed-out visitors can read `events` only, and roles decide the rest.
+- **The rules are not deployed with the site.** After changing `firestore.rules`, publish it in Firebase Console → Firestore → Rules (or `firebase deploy --only firestore:rules`). Until the current version is published, signed-out visitors see a "sign in" message instead of the timers.
+
+### Sign-in problems
+
+- `auth/internal-error`, or "Google sign-in is not responding": usually `https://apis.google.com` cannot load. Check ad blockers, privacy extensions and the school network filter, or try another network.
+- `auth/popup-blocked`: allow pop-ups for the site.
+- `auth/unauthorized-domain`: add the site's domain to the authorized domains (above).

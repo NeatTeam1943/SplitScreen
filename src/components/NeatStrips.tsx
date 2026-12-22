@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import './AuthGate.css'
 
 // Layout constants, in rem (match AuthGate.css: img height 3.6rem * 0.714 aspect + 3.4rem margin; row gap 0.6rem)
 const ROW_PITCH = 4.2
@@ -17,7 +18,7 @@ function measure(w: number, h: number) {
 }
 
 // Animated background: a logo pattern as rows that slide sideways in alternating directions.
-// Sized from its parent (the login page, or one quadrant) so it is always filled.
+// Sized from its parent (one quadrant) so it is always filled.
 function NeatStrips({ logo = 'neat-rivet.png' }: { logo?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const [m, setM] = useState(() => measure(window.innerWidth, window.innerHeight))
