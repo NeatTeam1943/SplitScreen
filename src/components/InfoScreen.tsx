@@ -21,25 +21,36 @@ const ERRORS: Record<InfoError, string> = {
 }
 
 const SCALES = Array.from({ length: 15 }, (_, i) => (100 - 5 * i) / 100) // 1 … 0.3
+const SMALLEST = SCALES[SCALES.length - 1]
+const PAGE_MS = 10_000
+
+type Page = [from: number, to: number]
+const only = (items: Element[], [from, to]: Page) => items.forEach((e, i) => e.classList.toggle('info-off', i < from || i >= to))
 
 /**
- * Sizes today's card (--fit) and the rest of the week (--fit-rest) so that everything fits:
- * a cut-off name on a duty list is worse than a small one. Of the pairs that fit, the one with the largest
- * product wins, so neither is kept large at the other's expense; when equal, the larger today.
- * On a phone (see InfoScreen.css) text has a smallest size, and what doesn't fit is reached by scrolling.
+ * Sizes today's card (--fit) and the rest of the week (--fit-rest) so that everything fits. Of the pairs that fit,
+ * the one with the largest product wins, so neither is kept large at the other's expense; when equal, the larger today.
+ * Text has a smallest readable size (--least in InfoScreen.css). What doesn't fit at that size is reached by
+ * scrolling on a phone; on a wall display, where nobody can scroll, it is shown in turns, with today staying if it can.
  */
 function useFit(content: string) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = ref.current
-    if (!el) return
+    const label = el?.parentElement?.querySelector('.info-page')
+    if (!el || !label) return
+    const entries = [...el.querySelectorAll('.info-entry')]
+    const rows = [...el.querySelectorAll('.info-week > .info-row')]
+    const all = (items: Element[]) => only(items, [0, items.length])
     const apply = (today: number, rest: number) => {
       el.style.setProperty('--fit', String(today))
       el.style.setProperty('--fit-rest', String(rest))
     }
-    const wide = () => [el, ...el.querySelectorAll('.info-entry, .info-row')].every((e) => e.scrollWidth <= e.clientWidth)
+    const wide = () => [el, ...entries, ...rows].every((e) => e.scrollWidth <= e.clientWidth)
     const whole = () => el.scrollHeight <= el.clientHeight && wide()
     const search = (fits: () => boolean) => {
+      apply(SMALLEST, SMALLEST)
+      if (!fits()) return false
       let best = [0, 0]
       for (const today of SCALES)
         for (const rest of SCALES) {
@@ -47,18 +58,108 @@ function useFit(content: string) {
           apply(today, rest)
           if (fits()) best = [today, rest]
         }
-      if (best[0]) apply(best[0], best[1])
-      return best[0] > 0
+      apply(best[0], best[1])
+      return true
     }
-    const fit = () => {
-      const at = el.scrollTop // trying small sizes would lose it
-      el.classList.remove('info-tight')
-      const scrolls = getComputedStyle(el).overflowY === 'auto'
-      if (!search(whole) && !(scrolls && search(wide))) {
-        // Even the smallest is too wide or too high: break words anywhere.
-        el.classList.add('info-tight')
-        if (!search(whole) && scrolls) search(wide)
+
+    /**
+     * Divides the items, in order, into pages that fit. Null if one item alone doesn't, unless `anyway`: then it gets
+     * a page of its own, so that at least the others are whole.
+     */
+    const pack = (items: Element[], fits = whole, anyway = false): Page[] | null => {
+      if (!items.length) return anyway || fits() ? [[0, 0]] : null
+      const pages: Page[] = []
+      for (let from = 0; from < items.length; ) {
+        let to = from + 1
+        only(items, [from, to])
+        if (fits()) {
+          for (; to < items.length; to++) {
+            only(items, [from, to + 1])
+            if (!fits()) break
+          }
+        } else if (!anyway) return null
+        pages.push([from, to])
+        from = to
       }
+      return pages
+    }
+    const singles = (items: Element[]): Page[] => (items.length ? items.map((_, i) => [i, i + 1]) : [[0, 0]])
+    /** Fits beside each of these pages of the other side: any two may come up together. */
+    const beside = (items: Element[], list: Page[]) => () => list.every((page) => (only(items, page), whole()))
+    let pages: { today: Page[]; rest: Page[] } | null = null
+    const paginate = () => {
+      const today: Page[] = [[0, entries.length]]
+      // Fewest pages, then the largest today, then the largest rows.
+      let best: { scale: number; rest: Page[] } | null = null
+      for (const scale of SCALES) {
+        apply(scale, SMALLEST)
+        const rest = pack(rows)
+        if (rest && (!best || rest.length < best.rest.length)) best = { scale, rest }
+      }
+      if (best) {
+        for (const size of SCALES) {
+          apply(best.scale, size)
+          const rest = pack(rows)
+          if (rest && rest.length <= best.rest.length) return { today, rest }
+        }
+      }
+      return null
+    }
+    /** Today alone is too much: it takes turns too, at the current size. */
+    const paginateBoth = (anyway = false) => {
+      const today = pack(entries, beside(rows, singles(rows)), anyway)
+      const rest = today && pack(rows, beside(entries, today), anyway)
+      return rest && { today, rest }
+    }
+
+    let turn = 0
+    const show = () => {
+      const count = pages ? Math.max(pages.today.length, pages.rest.length) : 1
+      turn %= count
+      if (pages) {
+        only(entries, pages.today[turn % pages.today.length])
+        only(rows, pages.rest[turn % pages.rest.length])
+      }
+      label.textContent = count > 1 ? `${turn + 1}/${count}` : ''
+      more()
+    }
+
+    let size = ''
+    const fit = () => {
+      size = `${el.clientWidth}x${el.clientHeight}`
+      const at = el.scrollTop // trying small sizes would lose it
+      el.classList.remove('info-tight', 'info-dense', 'info-turns')
+      pages = null
+      all(entries)
+      all(rows)
+      const scrolls = getComputedStyle(el).overflowY === 'auto'
+      if (!search(whole)) {
+        if (scrolls) {
+          if (!search(wide)) {
+            el.classList.add('info-tight') // break words anywhere
+            search(wide)
+          }
+        } else {
+          el.classList.add('info-turns')
+          pages = paginate()
+          if (!pages) {
+            apply(SMALLEST, SMALLEST)
+            pages = paginateBoth()
+          }
+          if (!pages) {
+            // One entry alone is too large: below the smallest size, but no further than that entry needs.
+            el.classList.add('info-dense')
+            const alone = beside(rows, singles(rows))
+            const size = SCALES.find((x) => (apply(x, x), singles(entries).every((page) => (only(entries, page), alone()))))
+            pages = size ? paginateBoth() : null
+          }
+          if (!pages) {
+            el.classList.add('info-tight') // break words anywhere
+            pages = paginateBoth(true)
+          }
+        }
+      }
+      show()
       el.scrollTop = at
       more()
     }
@@ -71,10 +172,16 @@ function useFit(content: string) {
     }
     el.addEventListener('scroll', more, { passive: true })
     fit()
-    const watch = new ResizeObserver(fit)
+    const next = window.setInterval(() => {
+      if (!pages) return
+      turn++
+      show()
+    }, PAGE_MS)
+    const watch = new ResizeObserver(() => size !== `${el.clientWidth}x${el.clientHeight}` && fit())
     watch.observe(el)
     return () => {
       watch.disconnect()
+      clearInterval(next)
       el.removeEventListener('scroll', more)
     }
   }, [content])
@@ -157,6 +264,7 @@ function InfoScreen({ kind }: { kind: InfoKind }) {
           </div>
         )}
       </div>
+      <div className="info-page" aria-hidden="true" />
       <div className="info-more" dir="rtl" aria-hidden="true">עוד ▾</div>
     </div>
   )

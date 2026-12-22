@@ -115,8 +115,33 @@ test('an address without spaces is broken, not cut off, and does not shrink or b
   assert.ok(sizes[1] >= sizes[0] * 0.7, sizes.join())
 })
 
-test('a wall display that cannot fit everything says so', async () => {
-  const page = await open({ user: MEMBER, docs: infoDocs({ stream: 'duty' }) }, csv('תאריך,תורנים,בוצע,מחליפים\n' + '22/12/2026,אלפא + בטא,,גמא\n'.repeat(40)))
+for (const [width, height] of [[1920, 1080], [1280, 720], [1080, 1920]])
+  test(`uneven entries, today and later, take turns without anything cut at ${width}x${height}`, async () => {
+    // Short and long ones mixed, so that some pages are much fuller than others.
+    const name = (i) => (i % 3 === 1 ? `${LONG} ${i}` : `תורן ${i}`)
+    const duty = 'תאריך,תורנים,בוצע,מחליפים\n' + Array.from({ length: 13 }, (_, i) => `20/12/2026,${name(i)}${i % 4 === 2 ? ` + ${LONG} + ${LONG}` : ''},,${i % 3 ? '' : LONG}\n`).join('') +
+      [21, 22, 22, 23, 24, 25, 26, 26].map((d, i) => `${d}/12/2026,${name(20 + i)}${i % 2 ? ` + ${LONG} + ${LONG}` : ''},,${i % 2 ? LONG : ''}\n`).join('')
+    const food = FOOD.split('\n').slice(0, 4).join('\n') + '\n' + Array.from({ length: 9 }, (_, i) => `20/12/2026,,,${name(i)},,${i % 2 ? LONG : ''},,,${i % 3 ? `מנה ${i}` : `${LONG}, ${LONG}`}\n`).join('') +
+      [21, 22, 23, 24, 25, 26].map((d, i) => `${d}/12/2026,,,${name(20 + i)},,,,,${i % 2 ? `${LONG}, ${LONG}` : 'מנה'}\n`).join('')
+    const page = await wall((q) => csv(q.request().url().includes(ID.duty) ? duty : food)(q), { width, height })
+    const { seen } = await turnPages(page, { width, height })
+    assert.deepEqual(seen.map((x) => [new Set(x.today.flat()).size, x.rows.size]), [[9, 6], [13, 8]])
+    await page.close()
+  })
+
+test('one oversized entry among others: the others are still shown whole, and only its own page says that there is more', async () => {
+  const page = await wall((q) => (q.request().url().includes(ID.duty) ? csv(`תאריך,תורנים,בוצע,מחליפים\n20/12/2026,ראשון,,\n20/12/2026,${'אלפא '.repeat(2500)},,\n20/12/2026,אחרון,,\n21/12/2026,מחר,,\n`)(q) : sheets(q)), { width: 1280, height: 720 })
+  const turns = []
+  for (let i = 0; i < 3; i++) {
+    turns.push(await right(page).evaluate((q) => [[...q.querySelectorAll('.info-entry')].filter((x) => x.getClientRects().length).map((x) => x.textContent.slice(0, 6)), q.querySelector('.info-more').getClientRects().length > 0]))
+    await page.clock.runFor(10_000)
+  }
+  assert.deepEqual(turns, [[['ראשון'], false], [['אלפא א'], true], [['אחרון'], false]])
+  await page.close()
+})
+
+test('one entry that cannot fit a wall display at any size: it says that there is more', async () => {
+  const page = await open({ user: MEMBER, docs: infoDocs({ stream: 'duty' }) }, csv(`תאריך,תורנים,בוצע,מחליפים\n22/12/2026,${'אלפא '.repeat(2500)},,\n`))
   await right(page).locator('.info-more').waitFor()
   await page.close()
 })
@@ -222,24 +247,73 @@ const LONG = 'שם ארוך במיוחד לבדיקה'
 const FULL = 'תאריך,תורנים,בוצע,מחליפים\n' + [20, 21, 22, 23, 24, 25, 26].map((d) => `${d}/12/2026,${LONG} + ${LONG} + ${LONG},,${LONG}`).join('\n')
 const SHORT = (s) => s.replaceAll(LONG, 'אלפא')
 const FULL_FOOD = FOOD.split('\n').slice(0, 4).join('\n') + '\n' + [20, 21, 22, 23, 24, 25, 26].map((d) => `${d}/12/2026,,,${LONG},${LONG},${LONG},${LONG},,"${LONG}, ${LONG}"`).join('\n')
-for (const [width, height] of [[1920, 1032], [1280, 720], [1000, 900]])
+/** Turns every page of both panels. Each must be whole and large enough; returns the entries seen and the page counts. */
+async function turnPages(page, { width, height }) {
+  const seen = [{ rows: new Set(), today: [] }, { rows: new Set(), today: [] }]
+  let counts
+  for (let turn = 0; ; turn++) {
+    const panels = await page.locator('.info-frame').evaluateAll((els) => els.map((frame) => {
+      const e = frame.querySelector('.info')
+      const box = e.getBoundingClientRect()
+      const shown = (c) => c.getClientRects().length > 0
+      const parts = [...e.children, frame.querySelector('.info-page')].filter(shown)
+      const covered = parts.flatMap((x, i) => parts.slice(i + 1).filter((y) => { const [m, n] = [x, y].map((z) => z.getBoundingClientRect()); return Math.min(m.right, n.right) - Math.max(m.left, n.left) > 1 && Math.min(m.bottom, n.bottom) - Math.max(m.top, n.top) > 1 }).map((y) => `${x.className} / ${y.className}`))
+      const inside = parts.flatMap((c) => [c, ...c.querySelectorAll('*')]).filter(shown)
+      const out = inside.filter((c) => { const r = c.getBoundingClientRect(); return r.top < box.top - 1 || r.bottom > box.bottom + 1 || r.left < box.left - 1 || r.right > box.right + 1 })
+      const text = inside.filter((c) => [...c.childNodes].some((n) => n.nodeType === 3 && n.data.trim()))
+      return {
+        out: out.map((c) => c.className), covered,
+        size: Math.min(...text.filter((c) => c.closest('.info-today, .info-rest')).map((c) => parseFloat(getComputedStyle(c).fontSize))),
+        rows: [...e.querySelectorAll('.info-row')].filter(shown).map((c) => c.textContent),
+        today: [...e.querySelectorAll('.info-entry')].filter(shown).map((c) => c.textContent),
+        label: frame.querySelector('.info-page').textContent,
+        cut: shown(frame.querySelector('.info-more')),
+      }
+    }))
+    counts ??= panels.map((p) => Number(p.label.split('/')[1] ?? 1))
+    for (const [i, p] of panels.entries()) {
+      const at = `panel ${i}, turn ${turn}: ${JSON.stringify(p)}`
+      assert.deepEqual([p.out, p.covered, p.cut], [[], [], false], at)
+      assert.ok(p.size >= Math.min(0.028 * height, 0.02 * width) - 0.1, at)
+      assert.equal(p.label, counts[i] > 1 ? `${(turn % counts[i]) + 1}/${counts[i]}` : '', at)
+      p.rows.forEach((r) => seen[i].rows.add(r))
+      seen[i].today.push(p.today)
+    }
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/page-${counts.join('-')}-${width}-${turn}.png` })
+    if (turn + 1 >= Math.max(...counts)) return { seen, counts }
+    await page.clock.runFor(10_000)
+  }
+}
+const wall = async (sheet, viewport, time = '2026-12-20T08:00:00Z') => {
+  const page = await app.open({ user: MEMBER, docs: infoDocs({ birthdays: 'food', stream: 'duty' }) }, { viewport }, sheet)
+  await page.clock.install({ time: new Date(time) })
+  await page.reload()
+  await page.locator('.info-entry').nth(1).waitFor({ state: 'attached' })
+  await page.locator('.info-duty .info-entry, .info-food .info-entry').first().waitFor()
+  await page.waitForFunction(() => document.querySelectorAll('.info-rest').length === 2)
+  return page
+}
+for (const [width, height] of [[1920, 1080], [1920, 1032], [1280, 720], [1366, 768], [1000, 900], [1080, 1920]])
   for (const [names, of] of [['long', (s) => s], ['short', SHORT]])
-    test(`a full week of ${names} names is shown whole, nothing covered, at ${width}x${height}`, async () => {
-      const page = await open({ user: MEMBER, docs: infoDocs({ birthdays: 'food', stream: 'duty' }) }, (r) => csv(r.request().url().includes(ID.duty) ? of(FULL) : of(FULL_FOOD))(r), { width, height })
-      await page.clock.setFixedTime(new Date('2026-12-20T08:00:00Z'))
-      await page.reload()
-      await page.locator('.info-row').nth(11).waitFor()
-      const info = await page.locator('.info').evaluateAll((els) => els.map((e) => {
-        const box = e.getBoundingClientRect()
-        const parts = [...e.children].filter((c) => !c.matches('.strips, .info-more'))
-        const covered = parts.flatMap((a, i) => parts.slice(i + 1).filter((b) => { const [p, q] = [a, b].map((x) => x.getBoundingClientRect()); return Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1 }).map((b) => `${a.className} / ${b.className}`))
-        const out = parts.flatMap((c) => [c, ...c.querySelectorAll('*')]).filter((c) => { const b = c.getBoundingClientRect(); return b.top < box.top - 1 || b.bottom > box.bottom + 1 || b.left < box.left - 1 || b.right > box.right + 1 })
-        return { out: out.map((c) => c.className), covered, fit: e.style.getPropertyValue('--fit') }
-      }))
-      for (const i of info) assert.deepEqual([i.out, i.covered], [[], []], JSON.stringify(info))
-      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/full-${names}-${width}.png` })
+    test(`a full week of ${names} names is all shown at a readable size, nothing cut or covered, at ${width}x${height}`, async () => {
+      const page = await wall((r) => csv(r.request().url().includes(ID.duty) ? of(FULL) : of(FULL_FOOD))(r), { width, height })
+      const { seen, counts } = await turnPages(page, { width, height })
+      for (const s of seen) {
+        assert.deepEqual([...s.rows].map((r) => r.match(/^(שני|שלישי|רביעי|חמישי|שישי|שבת)/)?.[0]), ['שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'])
+        assert.ok(s.today.every((t) => t.length === 1 && t[0] === s.today[0][0]), 'today stays')
+      }
+      if (names === 'short') assert.deepEqual(counts, [1, 1], 'an ordinary week needs no turns')
       await page.close()
     })
+
+test('more entries for one day than fit: they take turns too, and none is left out', async () => {
+  const many = Array.from({ length: 40 }, (_, i) => `22/12/2026,תורן ${i} + בטא,,\n`).join('') + '23/12/2026,דלתא,,\n24/12/2026,זטא,,\n'
+  const page = await wall((r) => (r.request().url().includes(ID.duty) ? csv('תאריך,תורנים,בוצע,מחליפים\n' + many)(r) : sheets(r)), { width: 1920, height: 1080 }, NOW)
+  const { seen } = await turnPages(page, { width: 1920, height: 1080 })
+  assert.equal(new Set(seen[1].today.flat()).size, 40)
+  assert.equal(seen[1].rows.size, 2)
+  await page.close()
+})
 
 for (const [width, height] of [[390, 844], [360, 640], [844, 390]])
   for (const [names, of] of [['long', (s) => s], ['short', SHORT]])
@@ -272,6 +346,76 @@ for (const [width, height] of [[390, 844], [360, 640], [844, 390]])
         await side.locator('.info-more').waitFor({ state: 'hidden' })
       }
       assert.deepEqual(await timers(), before)
+      await page.close()
+    })
+
+/** Letters (not element boxes) that stick out of their card, or lie outside the panel sideways; and names broken inside a word. */
+const lettersOut = (info) => info.evaluate((e) => {
+  const panel = e.getBoundingClientRect()
+  const bad = []
+  const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT)
+  while (walk.nextNode()) {
+    const n = walk.currentNode
+    if (!n.data.trim()) continue
+    const card = (n.parentElement.closest('.info-today, .info-row') ?? e).getBoundingClientRect()
+    const range = document.createRange()
+    range.selectNodeContents(n)
+    for (const r of range.getClientRects())
+      if (r.left < Math.max(card.left, panel.left) + 1 || r.right > Math.min(card.right, panel.right) - 1) bad.push([n.data, r.left - card.left, card.right - r.right])
+  }
+  return bad
+})
+for (const [width, height] of [[390, 844], [320, 568], [844, 390]])
+  for (const length of [17, 24, 45])
+    test(`phone ${width}x${height}: unbroken names of ${length} letters stay inside; touch and keyboard reach every row of both panels`, async () => {
+      const long = 'Wm'.repeat(30).slice(0, length) // wide letters
+      const week = [20, 21, 22, 23, 24, 25, 26]
+      const duty = 'תאריך,תורנים,בוצע,מחליפים\n' + week.map((d) => `${d}/12/2026,${long} + אלפא,,${long}`).join('\n')
+      const food = FOOD.split('\n').slice(0, 4).join('\n') + '\n' + week.map((d) => `${d}/12/2026,,,Maximiliana,${long},אלפא,בן-${long},,${long}`).join('\n')
+      const page = await app.open({ user: MEMBER, docs: infoDocs({ birthdays: 'food', stream: 'duty' }) }, { viewport: { width, height }, hasTouch: true, isMobile: true }, (r) => csv(r.request().url().includes(ID.duty) ? duty : food)(r))
+      await page.clock.setFixedTime(new Date('2026-12-20T08:00:00Z'))
+      await page.reload()
+      await page.locator('.info-row').nth(11).waitFor()
+      const cdp = await page.context().newCDPSession(page)
+      for (const side of [left(page), right(page)]) {
+        const info = side.locator('.info')
+        assert.deepEqual(await lettersOut(info), [])
+        const state = () => info.evaluate((e) => {
+          const b = e.getBoundingClientRect()
+          return { top: e.scrollTop, end: e.scrollHeight - e.clientHeight - e.scrollTop <= 1, seen: [...e.querySelectorAll('.info-row')].flatMap((r, i) => { const q = r.getBoundingClientRect(); return q.bottom > b.top + 5 && q.top < b.bottom - 5 ? [i] : [] }), last: e.querySelector('.info-row:last-child').getBoundingClientRect().bottom <= b.bottom + 1 }
+        })
+        const box = await info.boundingBox()
+        const seen = new Set()
+        let now = await state()
+        assert.equal(now.top, 0)
+        // a finger, dragging up by half a panel at a time
+        for (let i = 0; i < 80 && !now.end; i++) {
+          const x = box.x + box.width / 2
+          const touch = (type, part) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: part === undefined ? [] : [{ x, y: box.y + box.height * part }] })
+          await touch('touchStart', 0.8)
+          for (const part of [0.7, 0.6, 0.5, 0.4, 0.3]) await touch('touchMove', part)
+          await page.waitForTimeout(80) // held still, so that it doesn't glide on
+          await touch('touchMove', 0.3)
+          await touch('touchEnd')
+          let next = await state()
+          for (let wait = 0; next.top <= now.top && wait < 20; wait++) { await page.waitForTimeout(50); next = await state() }
+          assert.ok(next.top > now.top, 'touch scrolls')
+          now = next
+          now.seen.forEach((x) => seen.add(x))
+        }
+        assert.ok(now.end && now.last, 'touch reaches the end')
+        assert.deepEqual([...seen].sort(), [0, 1, 2, 3, 4, 5])
+        // the keyboard: Tab gets there, Home and End work
+        await page.evaluate(() => document.activeElement?.blur())
+        for (let i = 0; i < 15 && !(await info.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press('Tab')
+        assert.ok(await info.evaluate((e) => e === document.activeElement), 'reached with Tab')
+        for (const [key, there] of [['Home', (x) => x.top <= 1], ['End', (x) => x.end && x.last]]) {
+          await page.keyboard.press(key)
+          await assert.doesNotReject(async () => { for (let i = 0; ; i++) { if (there(await state())) return; if (i > 40) throw new Error(key); await page.waitForTimeout(50) } })
+        }
+      }
+      assert.equal(await page.evaluate(() => document.scrollingElement.scrollTop), 0, 'the page itself stays')
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/names-${length}-${width}.png` })
       await page.close()
     })
 

@@ -14,7 +14,23 @@
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.85) 45%);
   pointer-events: none;
 }
-.cd.info { --least: 0px; --least-name: 0px; overflow-wrap: break-word; }
+/* The smallest readable sizes on a wall display. min(): a narrow window is limited by its width. */
+.cd.info { --least: min(2.8vh, 2vw); --least-name: min(3.4vh, 2.4vw); overflow-wrap: break-word; }
+.cd.info-dense { --least: 0px; --least-name: 0px; }
+.info .info-off { display: none; }
+/* Which part of a long week is showing, e.g. 2/3; beside the label. */
+.info-page {
+  position: absolute;
+  z-index: 1;
+  top: 2cqmin;
+  left: 3cqmin;
+  padding: 0.1em 0.7em;
+  border-radius: 999px;
+  font: 700 max(min(3vh, 2.2vw), 14px)/1.3 system-ui, 'Segoe UI', Arial, sans-serif;
+  color: var(--accent);
+  background: var(--panel);
+}
+.info-page:empty { display: none; }
 .cd.info-tight { overflow-wrap: anywhere; }
 .info-food { background: #b84700; --accent: #ffe14d; --panel: rgba(60, 18, 0, 0.66); }
 .info-duty { background: #00756b; --accent: #ffe14d; --panel: rgba(0, 40, 38, 0.7); }
@@ -55,6 +71,7 @@
 .info-week { list-style: none; display: grid; gap: inherit; }
 .info-row {
   display: flex;
+  flex-wrap: wrap; /* a long dish or substitute goes under the names */
   align-items: baseline;
   gap: 0 0.6em;
   padding: 0.08em 0.5em;
@@ -73,8 +90,13 @@
 @container (max-aspect-ratio: 4/5) {
   .info-today { --name: 13cqw; width: 100%; padding: 2.5cqw 3cqw; }
   .info-rest { --row: 7cqw; }
-  .info-row { flex-wrap: wrap; }
   .info-row .info-extra { margin: 0; flex-basis: 100%; text-align: start; }
+}
+
+/* Shown in turns, height is scarce: the date goes beside the title. */
+@container (max-aspect-ratio: 13/10) {
+  .info-turns .cd-head { flex: 0 0 auto; flex-flow: row wrap; align-items: baseline; gap: 0 2cqmin; }
+  .info-turns .cd-title { font-size: 7cqmin; }
 }
 
 @container (min-aspect-ratio: 13/10) {
