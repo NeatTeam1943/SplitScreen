@@ -15,7 +15,7 @@ A 4-way split screen display application featuring team timers, birthday trackin
 | Visitor | Timers | Live stream | Birthdays | Admin panel |
 | --- | --- | --- | --- | --- |
 | Not signed in | yes | - | - | - |
-| Signed in, not approved yet (`none`) | yes | yes | - | - |
+| Signed in, not approved yet (`none`) | yes | - | - | - |
 | Team member (`teammember`) | yes | yes | yes | - |
 | Mentor (`mentor`) | yes | yes | yes | yes |
 

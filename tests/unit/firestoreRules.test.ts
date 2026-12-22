@@ -75,7 +75,7 @@ test('the evaluator understood every rule in the file', () => {
 
 const READERS: Record<string, Who[]> = {
   events: [null, 'nobody', 'member', 'mentor'],
-  stream: ['nobody', 'member', 'mentor'],
+  stream: ['member', 'mentor'],
   timers: ['nobody', 'member', 'mentor'],
   birthdays: ['member', 'mentor'],
   settings: ['member', 'mentor'],

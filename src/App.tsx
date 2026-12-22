@@ -4,14 +4,14 @@ import Screen3 from './components/Screen3'
 import Screen4 from './components/Screen4'
 import LockedScreen from './components/LockedScreen'
 import TopBar from './components/TopBar'
-import { canSeeBirthdays, useSession } from './roles'
+import { isApproved, useSession } from './roles'
 import './App.css'
 
 // The timers are public. The other two screens are only mounted (and so only read
 // their data) once we know the visitor is allowed to see them.
 function App() {
   const { status, role, roleError } = useSession()
-  const birthdaysReason =
+  const lockedReason =
     status === 'signed-out'
       ? 'Sign in with the button at the top. A mentor must also approve your account.'
       : roleError
@@ -30,18 +30,10 @@ function App() {
           <Screen2 />
         </div>
         <div className="screen-wrapper bottom-left">
-          {canSeeBirthdays(role) ? <Screen3 /> : <LockedScreen icon="🎂" title="Birthdays" reason={birthdaysReason} />}
+          {isApproved(role) ? <Screen3 /> : <LockedScreen icon="🎂" title="Birthdays" reason={lockedReason} />}
         </div>
         <div className="screen-wrapper bottom-right">
-          {status === 'signed-in' ? (
-            <Screen4 />
-          ) : (
-            <LockedScreen
-              icon="📺"
-              title="Live stream"
-              reason={status === 'signed-out' ? 'Sign in with the button at the top to watch.' : undefined}
-            />
-          )}
+          {isApproved(role) ? <Screen4 /> : <LockedScreen icon="📺" title="Live stream" reason={lockedReason} />}
         </div>
       </div>
     </div>

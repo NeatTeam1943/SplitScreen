@@ -16,7 +16,7 @@
       }
   
       // Signed out: events (the timers) only.
-      // Roles: none (everything but birthdays), teammember (+ birthdays), mentor (+ manage users)
+      // Roles: none (not approved yet, sees the same), teammember (+ birthdays and stream), mentor (+ manage users)
       match /users/{uid} {
         allow read: if signedIn() && (request.auth.uid == uid || isMentor());
         // First sign-in: users create their own doc with role 'none'.
@@ -52,7 +52,7 @@
         allow write: if false;
       }
       match /stream/{id} {
-        allow read: if signedIn();
+        allow read: if isTeam(); // needs a mentor's approval, not just a sign-in
         allow write: if isMentor(); // chosen from the Stream tab in the admin panel
       }
     }

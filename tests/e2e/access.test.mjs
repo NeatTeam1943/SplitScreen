@@ -45,8 +45,7 @@ const assertNoOverflow = async (page) =>
 
 test('signed out: timers at once, nothing restricted requested or in the page', on({}, undefined, async (page) => {
   await timersShown(page)
-  await visible(page, /Sign in.*mentor must also approve/)
-  await visible(page, /Sign in.*to watch/)
+  assert.equal(await page.locator('.locked-screen').filter({ hasText: /Sign in.*mentor must also approve/ }).count(), 2)
   await btn(page, 'Sign in with Google').waitFor()
   assert.equal(await stream(page).count(), 0)
   assert.deepEqual(await denied(page), [])
@@ -66,23 +65,26 @@ test('auth never answering: timers still show, others neutral, sign-in offered a
   await btn(page, 'Sign in with Google').waitFor({ timeout: 6000 })
 }))
 
-test('role none: stream but no birthdays, waiting for approval; approval applies live', on({ user: NOBODY }, undefined, async (page) => {
+test('role none: neither birthdays nor stream; approval and its withdrawal apply live', on({ user: NOBODY }, undefined, async (page) => {
   await visible(page, "Waiting for a mentor's approval.")
   await timersShown(page)
-  await stream(page).waitFor()
+  assert.equal(await page.locator('.locked-screen').filter({ hasText: "Waiting for a mentor's approval." }).count(), 2)
+  assert.equal(await stream(page).count(), 0)
+  assert.equal((await page.content()).includes('abcdefghijk'), false, 'stream link not in the page')
   assert.deepEqual(await denied(page), [])
   assert.equal(await hasSecret(page), false)
   assert.equal(await btn(page, /admin/i).count(), 0)
-  await page.evaluate(async () => { // a mentor elsewhere approves this account
-    const { setDoc } = await import('/tests/e2e/fakes/firestore.ts')
-    window.__fake.docs.users.n1.role = 'mentor' // lets the fake accept the write below
-    await setDoc({ col: 'users', id: 'n1' }, { role: 'teammember' })
-  })
+  const setRole = (role) => page.evaluate((r) => window.__fake.remote('users', 'n1', { role: r }), role) // by a mentor elsewhere
+  await setRole('teammember')
   await visible(page, /Secret/)
+  await stream(page).waitFor()
   assert.equal(await btn(page, /admin/i).count(), 0)
+  await setRole('none')
+  await stream(page).waitFor({ state: 'detached' })
+  assert.equal(await hasSecret(page), false)
 }))
 
-test('team member: birthdays, no admin', on({ user: MEMBER }, undefined, async (page) => {
+test('team member: birthdays and stream, no admin', on({ user: MEMBER }, undefined, async (page) => {
   await visible(page, /Secret/)
   await stream(page).waitFor()
   assert.equal(await btn(page, /admin/i).count(), 0)
@@ -125,11 +127,11 @@ test('switching mentor -> none never shows the new user the old role', on({ user
     window.__leaks = []
     new MutationObserver(() => {
       const t = document.body.textContent
-      if (t.includes(name) && (t.includes('Secret') || /Admin|⚙️/.test(t))) window.__leaks.push(t)
+      if (t.includes(name) && (t.includes('Secret') || /Admin|⚙️/.test(t) || document.querySelector('.screen4'))) window.__leaks.push(t)
     }).observe(document.body, { childList: true, subtree: true, characterData: true })
   }, NOBODY.displayName)
   await btn(page, 'Switch user').click()
-  await page.locator('.locked-screen').getByText('Checking access').waitFor()
+  await page.locator('.locked-screen').getByText('Checking access').first().waitFor()
   await visible(page, "Waiting for a mentor's approval.")
   assert.deepEqual(await page.evaluate(() => window.__leaks), [])
   assert.deepEqual(await denied(page), [])

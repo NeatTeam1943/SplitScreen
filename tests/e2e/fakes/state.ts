@@ -48,7 +48,7 @@ export const allowed = (op: 'read' | 'write', col: string, id: string, anon = fa
   if (col === 'users') return mentor || (signedIn && id === state.auth.currentUser!.uid)
   if (op === 'write') return mentor && ['birthdays', 'events', 'settings', 'stream'].includes(col)
   if (col === 'events') return signedIn || !state.legacyRules
-  if (col === 'birthdays' || col === 'settings') return team
-  if (col === 'stream' || col === 'timers') return signedIn
+  if (col === 'birthdays' || col === 'settings' || col === 'stream') return team
+  if (col === 'timers') return signedIn
   return false
 }

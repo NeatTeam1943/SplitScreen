@@ -43,5 +43,6 @@ export const SessionContext = createContext<Session>({
 
 export const useSession = () => useContext(SessionContext)
 
-export const canSeeBirthdays = (r: Role | null) => r === 'teammember' || r === 'mentor'
+/** A mentor has approved this person: birthdays and the stream need this, a sign-in is not enough. */
+export const isApproved = (r: Role | null) => r === 'teammember' || r === 'mentor'
 export const canManageUsers = (r: Role | null) => r === 'mentor'
