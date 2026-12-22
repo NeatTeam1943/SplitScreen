@@ -22,7 +22,11 @@ const FOOD = `כותרת,,,,,,,,
 ,,,,,,,,
 תאריך,יום,מזהה,שם פרטי,שם משפחה,שם פרטי,שם משפחה,הערה,מה מביאים
 22/12/2026,שלישי,1,אלפא,ראשון,בטא,שני,נסתר,"פיצה, מיץ"
-23/12/2026,רביעי,2,מחר,מחר,,,,
+21/12/2026,שני,2,אתמול,אתמול,,,,עבר
+23/12/2026,רביעי,2,גמא,שלישי,דלתא,,נסתר,סלט
+25/12/2026,שישי,2,,,,,,עוגה
+26/12/2026,שבת,2,אפסילון,רביעי,,,,
+27/12/2026,ראשון,2,שבוע הבא,,,,,רחוק
 `
 const csv = (body) => (r) => r.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', headers: { 'access-control-allow-origin': '*' }, body })
 const sheets = (r) => csv(r.request().url().includes(ID.duty) ? DUTY : FOOD)(r)
@@ -66,15 +70,67 @@ test('food instead of Birthdays, duty instead of Stream: today in Israel, rest o
   await left(page).getByText('אלפא ראשון + בטא שני').waitFor()
   const food = await left(page).textContent()
   assert.match(food, /מביאים: פיצה, מיץ/)
-  assert.doesNotMatch(food, /מחר|נסתר/)
+  assert.doesNotMatch(food, /אתמול|עבר|שבוע הבא|רחוק|נסתר/)
+  assert.deepEqual(await left(page).locator('.info-row').allTextContents(), ['רביעיגמא שלישי + דלתאסלט', 'שישיעוגה', 'שבתאפסילון רביעי'])
   assert.match(food, /יום שלישי, 22 בדצמבר/)
   await right(page).locator('.info-today').getByText('אלפא + בטא').waitFor()
   assert.match(await right(page).locator('.info-today').textContent(), /מחליפים: גמא/)
-  assert.deepEqual(await right(page).locator('.info-row').allTextContents(), ['יום רביעידלתא', 'יום שבתאפסילון + זטא'])
+  assert.deepEqual(await right(page).locator('.info-row').allTextContents(), ['רביעידלתא', 'שבתאפסילון + זטא'])
   assert.equal(await page.locator('.screen4').count(), 0)
   assert.equal((await page.content()).includes('SYNTHETIC'), false)
   assert.ok(page.requested.length && page.requested.every((u) => /gid=5&range=A1:[DI]$/.test(u)), page.requested.join())
   assert.deepEqual(page.errors, [])
+  await page.close()
+})
+
+test('food: nothing for today still shows the rest of the week, and an empty week says so', async () => {
+  const page = await open({ user: MEMBER, docs: infoDocs({ birthdays: 'food' }) }, csv(FOOD.replace(/^22.*\n/m, '')))
+  await left(page).getByText('לא נמצא רישום אוכל להיום').waitFor()
+  assert.equal(await left(page).locator('.info-week .info-row').count(), 3)
+  await page.clock.setFixedTime(new Date('2026-12-26T10:00:00Z')) // Saturday
+  await left(page).getByText('אין רישום אוכל נוסף השבוע').waitFor({ timeout: 20000 })
+  assert.equal(await left(page).locator('.info-week').count(), 0)
+  await page.close()
+})
+
+test('an address without spaces is broken, not cut off, and does not shrink or break the names', async () => {
+  const url = 'x' + 'a'.repeat(120)
+  const sizes = []
+  for (const dish of ['סלט', url]) {
+    const page = await open({ user: MEMBER, docs: infoDocs({ birthdays: 'food' }) }, csv(FOOD.replace('סלט', dish)))
+    await left(page).locator('.info-row .info-extra').first().waitFor()
+    const m = await left(page).locator('.info').evaluate((e) => {
+      const box = e.getBoundingClientRect()
+      return {
+        over: [...e.querySelectorAll('.info-extra')].filter((x) => { const b = x.getBoundingClientRect(); return b.left < box.left || b.right > box.right || b.bottom > box.bottom }).length,
+        lines: [...e.querySelectorAll('.info-person bdi')].map((x) => x.getClientRects().length),
+        size: parseFloat(getComputedStyle(e.querySelector('.info-row')).fontSize),
+      }
+    })
+    assert.equal(m.over, 0)
+    assert.ok(m.lines.every((n) => n === 1), JSON.stringify(m))
+    sizes.push(m.size)
+    await page.close()
+  }
+  assert.ok(sizes[1] >= sizes[0] * 0.7, sizes.join())
+})
+
+test('a wall display that cannot fit everything says so', async () => {
+  const page = await open({ user: MEMBER, docs: infoDocs({ stream: 'duty' }) }, csv('תאריך,תורנים,בוצע,מחליפים\n' + '22/12/2026,אלפא + בטא,,גמא\n'.repeat(40)))
+  await right(page).locator('.info-more').waitFor()
+  await page.close()
+})
+
+test('phone: scrolling to the end stays there', async () => {
+  const page = await open({ user: MEMBER, docs: infoDocs({ stream: 'duty' }) }, csv(FULL), { width: 390, height: 844 })
+  await page.clock.setFixedTime(new Date('2026-12-20T08:00:00Z'))
+  await page.reload()
+  const info = right(page).locator('.info')
+  await right(page).locator('.info-row').nth(5).waitFor()
+  await info.evaluate((e) => e.scrollTo(0, e.scrollHeight))
+  await page.setViewportSize({ width: 390, height: 830 }) // e.g. the address bar appears
+  await page.waitForTimeout(400)
+  assert.ok(await info.evaluate((e) => e.scrollTop > 100 && e.scrollHeight - e.clientHeight - e.scrollTop < 40))
   await page.close()
 })
 
@@ -128,7 +184,7 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 360, height: 640 
     const press = (name) => page.getByRole('button', { name, exact: false }).click()
     await press('Admin panel')
     await press('InfoBoard')
-    await page.getByText('The sheet can be read: 2 filled rows, 1 for today.').waitFor()
+    await page.getByText('The sheet can be read: 6 filled rows, 1 for today.').waitFor()
     const saved = () => page.evaluate(() => window.__fake.docs.settings.infoBoard)
     await press('Instead of Birthdays')
     await left(page).locator('.info-food').waitFor()
@@ -158,27 +214,74 @@ test('admin: rows without a readable date are pointed out', async () => {
   const page = await open({ user: MENTOR, docs: infoDocs() }, csv(FOOD + 'soon,,,אלפא,,,,,\n'))
   await page.getByRole('button', { name: 'Admin panel' }).click()
   await page.getByRole('button', { name: 'InfoBoard' }).click()
-  await page.getByText(/DD\/MM\/YYYY: row 7\./).waitFor()
+  await page.getByText(/DD\/MM\/YYYY: row 11\./).waitFor()
   await page.close()
 })
 
 const LONG = 'שם ארוך במיוחד לבדיקה'
 const FULL = 'תאריך,תורנים,בוצע,מחליפים\n' + [20, 21, 22, 23, 24, 25, 26].map((d) => `${d}/12/2026,${LONG} + ${LONG} + ${LONG},,${LONG}`).join('\n')
-for (const [width, height] of [[1920, 1032], [1280, 720], [1000, 900], [390, 844]])
-  test(`a full week of long names is shown whole at ${width}x${height}`, async () => {
-    const page = await open({ user: MEMBER, docs: infoDocs({ birthdays: 'food', stream: 'duty' }) }, (r) => (r.request().url().includes(ID.duty) ? csv(FULL)(r) : sheets(r)), { width, height })
-    await page.clock.setFixedTime(new Date('2026-12-20T08:00:00Z'))
-    await page.reload()
-    await page.locator('.info-row').nth(5).waitFor()
-    const info = await page.locator('.info').evaluateAll((els) => els.map((e) => {
-      const box = e.getBoundingClientRect()
-      const out = [...e.querySelectorAll('*')].filter((c) => { const b = c.getBoundingClientRect(); return b.top < box.top - 1 || b.bottom > box.bottom + 1 || b.left < box.left - 1 || b.right > box.right + 1 })
-      return { out: out.map((c) => c.className), fit: e.style.getPropertyValue('--fit') }
-    }))
-    for (const i of info) assert.deepEqual(i.out, [], JSON.stringify(info))
-    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/full-${width}.png` })
-    await page.close()
-  })
+const SHORT = (s) => s.replaceAll(LONG, 'אלפא')
+const FULL_FOOD = FOOD.split('\n').slice(0, 4).join('\n') + '\n' + [20, 21, 22, 23, 24, 25, 26].map((d) => `${d}/12/2026,,,${LONG},${LONG},${LONG},${LONG},,"${LONG}, ${LONG}"`).join('\n')
+for (const [width, height] of [[1920, 1032], [1280, 720], [1000, 900]])
+  for (const [names, of] of [['long', (s) => s], ['short', SHORT]])
+    test(`a full week of ${names} names is shown whole, nothing covered, at ${width}x${height}`, async () => {
+      const page = await open({ user: MEMBER, docs: infoDocs({ birthdays: 'food', stream: 'duty' }) }, (r) => csv(r.request().url().includes(ID.duty) ? of(FULL) : of(FULL_FOOD))(r), { width, height })
+      await page.clock.setFixedTime(new Date('2026-12-20T08:00:00Z'))
+      await page.reload()
+      await page.locator('.info-row').nth(11).waitFor()
+      const info = await page.locator('.info').evaluateAll((els) => els.map((e) => {
+        const box = e.getBoundingClientRect()
+        const parts = [...e.children].filter((c) => !c.matches('.strips, .info-more'))
+        const covered = parts.flatMap((a, i) => parts.slice(i + 1).filter((b) => { const [p, q] = [a, b].map((x) => x.getBoundingClientRect()); return Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1 }).map((b) => `${a.className} / ${b.className}`))
+        const out = parts.flatMap((c) => [c, ...c.querySelectorAll('*')]).filter((c) => { const b = c.getBoundingClientRect(); return b.top < box.top - 1 || b.bottom > box.bottom + 1 || b.left < box.left - 1 || b.right > box.right + 1 })
+        return { out: out.map((c) => c.className), covered, fit: e.style.getPropertyValue('--fit') }
+      }))
+      for (const i of info) assert.deepEqual([i.out, i.covered], [[], []], JSON.stringify(info))
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/full-${names}-${width}.png` })
+      await page.close()
+    })
+
+for (const [width, height] of [[390, 844], [360, 640], [844, 390]])
+  for (const [names, of] of [['long', (s) => s], ['short', SHORT]])
+    test(`phone ${width}x${height}, ${names} names: no text under 14px, every entry can be scrolled to, other panels stay`, async () => {
+      const ctx = { viewport: { width, height }, hasTouch: true, isMobile: true }
+      const page = await app.open({ user: MEMBER, docs: infoDocs({ birthdays: 'food', stream: 'duty' }) }, ctx, (r) => csv(r.request().url().includes(ID.duty) ? of(FULL) : of(FULL_FOOD))(r))
+      await page.clock.setFixedTime(new Date('2026-12-20T08:00:00Z'))
+      await page.reload()
+      await page.locator('.info-row').nth(11).waitFor()
+      const timers = () => page.locator('.cd-frc, .cd-ftc').evaluateAll((els) => els.map((e) => JSON.stringify(e.getBoundingClientRect())))
+      const before = await timers()
+      for (const side of [left(page), right(page)]) {
+        const info = side.locator('.info')
+        const m = await info.evaluate((e) => ({
+          small: [...e.querySelectorAll('*')].filter((c) => [...c.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && parseFloat(getComputedStyle(c).fontSize) < 14).map((c) => c.className),
+          sideways: e.scrollWidth - e.clientWidth,
+          scrolls: e.scrollHeight - e.clientHeight > 4,
+          rows: e.querySelectorAll('.info-row').length,
+        }))
+        assert.deepEqual([m.small, m.sideways, m.rows], [[], 0, 6], JSON.stringify(m))
+        if (names === 'long') assert.ok(m.scrolls)
+        assert.equal(await side.locator('.info-more').isVisible(), m.scrolls, 'says there is more')
+        const reached = await info.evaluate((e) => [...e.querySelectorAll('.info-entry, .info-row')].every((r) => {
+          r.scrollIntoView({ block: 'end' })
+          const [a, b] = [r, e].map((x) => x.getBoundingClientRect())
+          return a.bottom <= b.bottom + 1 && a.left >= b.left - 1 && a.right <= b.right + 1
+        }))
+        assert.ok(reached)
+        await info.evaluate((e) => e.scrollTo(0, e.scrollHeight))
+        await side.locator('.info-more').waitFor({ state: 'hidden' })
+      }
+      assert.deepEqual(await timers(), before)
+      await page.close()
+    })
+
+test('a wall display never needs scrolling', async () => {
+  const page = await open({ user: MEMBER, docs: infoDocs({ stream: 'duty' }) }, csv(FULL), { width: 1920, height: 1080 })
+  await right(page).locator('.info-row').first().waitFor()
+  assert.deepEqual(await right(page).locator('.info').evaluate((e) => [getComputedStyle(e).overflowY, e.tabIndex]), ['hidden', -1])
+  assert.equal(await right(page).locator('.info-more').isVisible(), false)
+  await page.close()
+})
 
 test('admin: a placement keeps what another mentor just chose, and is not saved later when offline', async () => {
   const page = await open({ user: MENTOR, docs: infoDocs() })

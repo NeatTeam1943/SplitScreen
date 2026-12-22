@@ -197,4 +197,5 @@ export function thisWeek(entries: Entry[], today: string) {
 const long = new Intl.DateTimeFormat('he-IL', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
 const weekday = new Intl.DateTimeFormat('he-IL', { timeZone: 'UTC', weekday: 'long' })
 export const dayLong = (day: string) => long.format(utc(day))
-export const dayName = (day: string) => weekday.format(utc(day))
+/** e.g. "רביעי", "שבת" */
+export const dayName = (day: string) => weekday.format(utc(day)).replace(/^יום /, '')

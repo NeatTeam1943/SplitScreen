@@ -1,47 +1,94 @@
-/* Sizes follow the quadrant (container units, see .screen-wrapper) times --fit, set in InfoScreen.tsx. */
-.info {
-  --u: calc(min(1cqh, 0.62cqw) * var(--fit, 1));
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  padding: calc(3 * var(--u)) 3cqw;
+/* The food and duty quadrants: a countdown screen (CountdownScreen.css) with names in place of the clock.
+   --fit and --fit-rest are set in InfoScreen.tsx. */
+.info-frame { position: relative; width: 100%; height: 100%; overflow: hidden; }
+.info-more { display: none; }
+.info-has-more .info-more {
+  display: block;
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  padding: 14px 0 3px;
+  font: 700 max(14px, 4cqmin)/1.2 system-ui, 'Segoe UI', Arial, sans-serif;
+  text-align: center;
+  color: #fff;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.85) 45%);
+  pointer-events: none;
+}
+.cd.info { --least: 0px; --least-name: 0px; overflow-wrap: break-word; }
+.cd.info-tight { overflow-wrap: anywhere; }
+.info-food { background: #b84700; --accent: #ffe14d; --panel: rgba(60, 18, 0, 0.66); }
+.info-duty { background: #00756b; --accent: #ffe14d; --panel: rgba(0, 40, 38, 0.7); }
+.info .cd-icon { margin: 0 0 0 0.4em; }
+/* Heavier than this, Windows shows Hebrew in a serif font (Segoe UI Black has no Hebrew). */
+.info .cd-label, .info .cd-title { font-weight: 700; }
+.info .cd-head { flex-shrink: 0; min-height: auto; } /* counts when fitting, or the week would cover it */
+
+.info-today {
+  --size: calc(var(--fit, 1) * var(--name));
+  --name: 12cqmin;
+  max-width: 100%;
+  padding: 2cqmin 5cqmin;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: calc(2 * var(--u));
-  overflow: hidden;
-  text-align: center;
-  color: #fff;
-  font-family: system-ui, 'Segoe UI', Arial, sans-serif;
-  overflow-wrap: anywhere;
+  justify-content: center;
+  gap: 2cqmin;
+  border-radius: 4cqmin;
+  background: var(--panel);
 }
-.info-duty { background: #0b4f4a; --accent: #ffe14d; }
-.info-food { background: #7a3300; --accent: #ffe6a3; }
-.info-label {
-  padding: calc(0.8 * var(--u)) calc(4 * var(--u));
-  font-size: calc(6 * var(--u));
-  font-weight: 700;
-  background: rgba(0, 0, 0, 0.4);
-  border-radius: 999px;
-}
-.info-date { font-size: calc(6 * var(--u)); font-weight: 700; }
-.info-today { margin: auto 0; max-width: 100%; }
-.info-entry + .info-entry { margin-top: calc(2 * var(--u)); }
-.info-entry > span { display: block; }
-.info-entry .info-people { font-size: calc(14 * var(--u)); font-weight: 700; line-height: 1.15; color: var(--accent); }
-.info-entry .info-extra { font-size: calc(8.5 * var(--u)); font-weight: 700; line-height: 1.25; }
-.info-empty { margin: auto; font-size: calc(10 * var(--u)); font-weight: 700; line-height: 1.25; }
+.info-entry { width: 100%; }
+.info-entry > span { display: block; text-wrap: balance; }
+.info-entry .info-people { font-size: max(var(--least-name), var(--size)); font-weight: 700; line-height: 1.1; color: var(--accent); }
+.info-entry .info-extra { margin-top: 0.15em; font-size: max(var(--least), calc(0.6 * var(--size))); font-weight: 700; line-height: 1.2; }
+.info-empty { font-size: max(var(--least), calc(0.7 * var(--size))); font-weight: 700; line-height: 1.2; text-wrap: balance; }
+.info-person { display: inline-block; }
+
 .info-rest {
+  --row: 5cqmin;
   width: 100%;
-  box-sizing: border-box;
-  padding: calc(1.5 * var(--u)) calc(3 * var(--u));
-  background: rgba(0, 0, 0, 0.4);
-  border-radius: calc(3 * var(--u));
-  font-size: calc(6.5 * var(--u));
-  line-height: 1.35;
+  display: flex;
+  flex-direction: column;
+  gap: 1cqmin;
+  font-size: max(var(--least), calc(var(--fit-rest, 1) * var(--row)));
+  line-height: 1.2;
 }
-.info-heading { font-weight: 700; }
-.info-row { display: flex; flex-wrap: wrap; gap: 0 calc(3 * var(--u)); text-align: start; font-weight: 700; }
-.info-day { flex: none; min-width: 6em; color: var(--accent); }
-.info-row .info-extra { font-weight: 500; }
-.info-note { font-size: calc(5 * var(--u)); font-weight: 700; color: var(--accent); }
+.info-week { list-style: none; display: grid; gap: inherit; }
+.info-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0 0.6em;
+  padding: 0.08em 0.5em;
+  border-radius: 1.8cqmin;
+  background: var(--panel);
+  text-align: start;
+}
+.info-day { flex: none; min-width: 2.9em; font-weight: 700; color: var(--accent); }
+.info-row .info-people { font-weight: 700; }
+.info-row .info-extra { margin-inline-start: auto; font-weight: 500; text-align: end; }
+.info-unbroken { overflow-wrap: anywhere; }
+.info-row .info-extra.info-unbroken { flex: 1 1 8em; }
+.info-none { justify-content: center; font-weight: 700; }
+.info-note { font-size: max(var(--least), 0.85em); font-weight: 700; color: var(--accent); text-shadow: 0 0 0.6cqmin rgba(0, 0, 0, 0.6); }
+
+@container (max-aspect-ratio: 4/5) {
+  .info-today { --name: 13cqw; width: 100%; padding: 2.5cqw 3cqw; }
+  .info-rest { --row: 7cqw; }
+  .info-row { flex-wrap: wrap; }
+  .info-row .info-extra { margin: 0; flex-basis: 100%; text-align: start; }
+}
+
+@container (min-aspect-ratio: 13/10) {
+  .cd.info { grid-template-columns: fit-content(28cqw) minmax(auto, 1fr); grid-template-rows: auto 1fr auto; }
+  .info .cd-title { font-size: calc(max(0.65, var(--fit, 1)) * min(14cqh, 8.4cqw)); } /* gives way on a full week */
+  .info-today { --name: min(20cqh, 9.5cqw); grid-column: 2; grid-row: 2; align-self: stretch; padding: 1.5cqh 2cqw; border-radius: 4cqh; }
+  .info-rest { --row: min(7.4cqh, 3.8cqw); grid-column: 1 / -1; grid-row: 3; gap: 0.8cqh; }
+  /* Duty rows are short: two beside each other leave more height for today. */
+  .info-duty .info-week:has(> :nth-child(3)) { grid-template-columns: 1fr 1fr; }
+}
+
+/* A phone (same limits as the admin panel): held close, but the quadrant is tiny. Text keeps a readable size and the
+   panel scrolls. Never on a wall display, where nobody can scroll. */
+@media (max-width: 720px), (max-height: 480px) {
+  .cd.info { --least: 14px; --least-name: 18px; overflow: hidden auto; overscroll-behavior: contain; }
+  .info .cd-label, .info .cd-date { font-size: 14px; }
+}

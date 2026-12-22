@@ -103,7 +103,7 @@ A mentor chooses in the admin panel, under InfoBoard, whether each one replaces 
 
 - The page has no server and no Google permissions, so it can only read a sheet that anyone with the link may view. A Restricted sheet shows an error, also to approved people: approval in this app gives no access to a sheet. Every approved person's browser receives the link, and its developer console shows it if a request fails.
 - **תורנים**: columns A:D with the headers תאריך, תורנים, בוצע, מחליפים. Shows today and the days left until Saturday; join names with `+`.
-- **food**: columns A:I, headers in row 4: one תאריך, two pairs of שם פרטי with שם משפחה beside it, and one מה מביאים (accepted variants are listed in `src/infoBoard.ts`). Other and hidden columns are ignored, and nothing to the right of I is requested. If the headers don't match exactly nothing is shown, and the InfoBoard tab lists the ones found.
+- **food**: columns A:I, headers in row 4: one תאריך, two pairs of שם פרטי with שם משפחה beside it, and one מה מביאים (accepted variants are listed in `src/infoBoard.ts`). Other and hidden columns are ignored, and nothing to the right of I is requested. Shows today and the days left until Saturday. If the headers don't match exactly nothing is shown, and the InfoBoard tab lists the ones found.
 - Dates are DD/MM/YYYY; "today" is the date in Israel. Sheets are read again every 5 minutes.
 
 ## Usage
