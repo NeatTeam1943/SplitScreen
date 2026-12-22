@@ -25,32 +25,35 @@
 .no-stream-content {
   text-align: center;
   color: #666;
+  padding: 0 4cqmin;
 }
 
 .stream-icon {
-  font-size: 4rem;
-  margin-bottom: 1rem;
+  font-size: 18cqmin;
+  line-height: 1.2;
+  margin-bottom: 2cqmin;
   opacity: 0.5;
 }
 
 .no-stream-content p {
-  font-size: 3rem;
-  margin: 0.5rem 0;
+  font-size: 13.5cqmin;
+  line-height: 1.15;
+  margin: 2cqmin 0;
 }
 
-.stream-hint {
-  font-size: 1rem;
+.no-stream-content .stream-hint {
+  font-size: 9cqmin;
   opacity: 0.6;
 }
 
 .stream-info {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 2cqmin;
+  right: 2cqmin;
   background: rgba(0, 0, 0, 0.7);
   color: white;
-  padding: 0.5rem 1rem;
-  border-radius: 5px;
-  font-size: 0.9rem;
+  padding: 1cqmin 2cqmin;
+  border-radius: 1cqmin;
+  font-size: 4.5cqmin;
   z-index: 10;
 }

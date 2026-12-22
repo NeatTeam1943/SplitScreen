@@ -1,4 +1,5 @@
 import { pad, splitDiff, useNow, type Upcoming } from '../data'
+import { hebrewDate, hebrewDateShort } from '../dates'
 import NeatStrips from './NeatStrips'
 import './CountdownScreen.css'
 
@@ -11,8 +12,8 @@ interface Props {
   logo?: string // background pattern image in /public
 }
 
-const fmtDate = (d: Date) =>
-  d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+// Longer titles get a smaller size in wide quadrants so more of them fits.
+const LONG_TITLE = 20
 
 function CountdownScreen({ theme, label, icon, items, emptyText, logo }: Props) {
   const now = useNow()
@@ -33,8 +34,8 @@ function CountdownScreen({ theme, label, icon, items, emptyText, logo }: Props) 
       {next && t ? (
         <>
           <div className="cd-head">
-            <div className="cd-title" dir="auto">{next.title}</div>
-            <div className="cd-date">{fmtDate(next.target)}</div>
+            <div className={`cd-title${next.title.length > LONG_TITLE ? ' cd-title-long' : ''}`} dir="auto">{next.title}</div>
+            <div className="cd-date" lang="he" dir="rtl">{hebrewDate(next.target)}</div>
           </div>
           {ended ? (
             <div className="cd-clock">
@@ -57,7 +58,7 @@ function CountdownScreen({ theme, label, icon, items, emptyText, logo }: Props) 
                 <li key={r.id}>
                   <span className="cd-li-title" dir="auto">{r.title}</span>
                   <span className="cd-li-when">
-                    {fmtDate(r.target)}
+                    <span className="cd-li-date" lang="he" dir="rtl">{hebrewDateShort(r.target)}</span>
                     <span className="cd-li-days">{splitDiff(r.target.getTime() - now.getTime()).days}d</span>
                   </span>
                 </li>

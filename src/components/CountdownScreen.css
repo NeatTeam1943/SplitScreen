@@ -5,11 +5,11 @@
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  padding: 3cqmin 4cqmin;
+  padding: 2cqmin 3cqmin;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2.5cqmin;
+  gap: 1.5cqmin;
   text-align: center;
   color: #fff;
   font-family: system-ui, 'Segoe UI', Arial, sans-serif;
@@ -23,9 +23,9 @@
 
 /* Label becomes a small pill */
 .cd-label {
-  font-size: 3.6cqmin;
+  font-size: min(5cqmin, 4.3cqw);
   font-weight: 800;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   padding: 0.8cqmin 3cqmin;
   border-radius: 999px;
@@ -46,7 +46,7 @@
   gap: 1.2cqmin;
 }
 .cd-title {
-  font-size: 9cqmin;
+  font-size: 10.5cqmin;
   font-weight: 900;
   line-height: 1.1;
   max-width: 100%;
@@ -58,7 +58,9 @@
   text-shadow: 0 0.4cqmin 1.2cqmin rgba(0, 0, 0, 0.35);
 }
 .cd-date {
-  font-size: 4cqmin;
+  font-size: 5cqmin;
+  line-height: 1.2;
+  text-wrap: balance;
   font-weight: 600;
   opacity: 0.85;
 }
@@ -67,7 +69,7 @@
 .cd-clock {
   background: var(--panel);
   border-radius: 4cqmin;
-  padding: 2cqmin 6cqmin;
+  padding: 1.5cqmin 6cqmin;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -82,11 +84,11 @@
   align-items: baseline;
   gap: 1.5cqmin;
 }
-.cd-days-num { font-size: 18cqmin; font-variant-numeric: tabular-nums; }
-.cd-ended { font-size: 12cqmin; text-align: center; }
-.cd-days-unit { font-size: 6cqmin; text-transform: uppercase; letter-spacing: 0.06em; }
+.cd-days-num { font-size: 19cqmin; font-variant-numeric: tabular-nums; }
+.cd-ended { font-size: 14cqmin; text-align: center; }
+.cd-days-unit { font-size: 7cqmin; text-transform: uppercase; letter-spacing: 0.06em; }
 .cd-hms {
-  font-size: 9cqmin;
+  font-size: 10.5cqmin;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   font-family: 'Consolas', 'Courier New', monospace;
@@ -104,14 +106,16 @@
   display: flex;
   flex-direction: column;
   gap: 1cqmin;
-  font-size: 3.4cqmin;
+  font-size: 4.6cqmin;
 }
+/* Two rows keep the text large; tall quadrants have room for a third. */
+.cd-list li:nth-child(n + 3) { display: none; }
 .cd-list li {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 2cqmin;
-  padding: 1cqmin 2.5cqmin;
+  padding: 0.7cqmin 2.5cqmin;
   border-radius: 1.8cqmin;
   background: var(--panel);
 }
@@ -128,7 +132,22 @@
 .cd-li-when { flex: 0 0 auto; opacity: 0.85; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cd-li-days { color: var(--accent); font-weight: 800; margin-left: 0.5em; }
 
-.cd-empty { margin: auto; font-size: 6cqmin; font-weight: 700; opacity: 0.8; }
+.cd-empty { margin: auto; font-size: 10cqmin; font-weight: 700; opacity: 0.8; }
+
+/* Tall containers: width is the limit, so each upcoming row takes two lines. */
+@container (max-aspect-ratio: 4/5) {
+  .cd-label { font-size: 4.3cqw; }
+  .cd-title { font-size: 12cqw; -webkit-line-clamp: 3; }
+  .cd-date { font-size: 6.5cqw; }
+  .cd-days-num { font-size: 26cqw; }
+  .cd-ended { font-size: 15cqw; }
+  .cd-days-unit { font-size: 8cqw; }
+  .cd-hms { font-size: 14cqw; }
+  .cd-list { font-size: 6.5cqw; }
+  .cd-list li { flex-direction: column; align-items: stretch; gap: 0; }
+  .cd-list li:nth-child(3) { display: flex; }
+  .cd-li-title { flex: none; }
+}
 
 /* Wide containers: title and clock side by side so the width is used. */
 @container (min-aspect-ratio: 13/10) {
@@ -136,21 +155,22 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto minmax(0, 1fr) auto;
-    column-gap: 4cqw;
-    row-gap: 2cqh;
-    padding: 3cqh 3cqw;
+    column-gap: 3cqw;
+    row-gap: 1.6cqh;
+    padding: 2cqh 2cqw;
     align-items: center;
   }
-  .cd-label { grid-column: 1 / -1; justify-self: center; font-size: 5cqh; padding: 1cqh 3cqw; }
-  .cd-head { grid-column: 1; grid-row: 2; align-items: flex-start; text-align: start; }
-  .cd-title { font-size: min(16cqh, 7cqw); -webkit-line-clamp: 3; }
-  .cd-date { font-size: min(7cqh, 3cqw); }
-  .cd-clock { grid-column: 2; grid-row: 2; padding: 3cqh 3cqw; border-radius: 4cqh; }
-  .cd-days-num { font-size: min(34cqh, 14cqw); }
-  .cd-ended { font-size: min(18cqh, 7cqw); }
-  .cd-days-unit { font-size: min(11cqh, 4.5cqw); }
-  .cd-hms { font-size: min(17cqh, 7cqw); }
-  .cd-list { grid-column: 1 / -1; grid-row: 3; font-size: min(5cqh, 2.2cqw); gap: 1cqh; }
-  .cd-list li { padding: 1cqh 2cqw; }
-  .cd-empty { grid-column: 1 / -1; grid-row: 2; font-size: 9cqh; }
+  .cd-label { grid-column: 1 / -1; justify-self: center; font-size: min(6.2cqh, 3.8cqw); padding: 0.6cqh 3cqw; }
+  .cd-head { grid-column: 1; grid-row: 2; align-items: flex-start; text-align: start; gap: 1cqh; }
+  .cd-title { font-size: min(16cqh, 8.4cqw); -webkit-line-clamp: 3; }
+  .cd-title-long { font-size: min(12.5cqh, 7cqw); }
+  .cd-date { font-size: min(7cqh, 3.5cqw); text-align: left; }
+  .cd-clock { grid-column: 2; grid-row: 2; padding: 2cqh 2.5cqw; border-radius: 4cqh; max-width: 52cqw; box-sizing: border-box; }
+  .cd-days-num { font-size: min(33cqh, 16cqw); }
+  .cd-ended { font-size: min(19cqh, 8cqw); }
+  .cd-days-unit { font-size: min(10cqh, 4.8cqw); }
+  .cd-hms { font-size: min(18cqh, 9cqw); }
+  .cd-list { grid-column: 1 / -1; grid-row: 3; font-size: min(7cqh, 3.6cqw); gap: 1cqh; }
+  .cd-list li { padding: 0.8cqh 1.5cqw; }
+  .cd-empty { grid-column: 1 / -1; grid-row: 2; font-size: min(13cqh, 6.5cqw); }
 }
