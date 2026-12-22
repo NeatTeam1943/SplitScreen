@@ -3,6 +3,7 @@ import Screen2 from './components/Screen2'
 import Screen3 from './components/Screen3'
 import Screen4 from './components/Screen4'
 import LockedScreen from './components/LockedScreen'
+import Quadrant from './components/Quadrant'
 import TopBar from './components/TopBar'
 import { isApproved, useSession } from './roles'
 import './App.css'
@@ -30,10 +31,10 @@ function App() {
           <Screen2 />
         </div>
         <div className="screen-wrapper bottom-left">
-          {isApproved(role) ? <Screen3 /> : <LockedScreen icon="🎂" title="Birthdays" reason={lockedReason} />}
+          {isApproved(role) ? <Quadrant at="birthdays"><Screen3 /></Quadrant> : <LockedScreen icon="🎂" title="Birthdays" reason={lockedReason} />}
         </div>
         <div className="screen-wrapper bottom-right">
-          {isApproved(role) ? <Screen4 /> : <LockedScreen icon="📺" title="Live stream" reason={lockedReason} />}
+          {isApproved(role) ? <Quadrant at="stream"><Screen4 /></Quadrant> : <LockedScreen icon="📺" title="Live stream" reason={lockedReason} />}
         </div>
       </div>
     </div>

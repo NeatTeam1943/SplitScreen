@@ -35,7 +35,7 @@ const HEADERS: Record<Column, string[]> = {
 const BIRTHDAY_HEADERS = ['יום הולדת', 'תאריך לידה', 'תאריך יום הולדת', 'birthday', 'birth date', 'birthdate', 'date of birth']
 
 /** Lower case, without niqqud, direction marks, quotes, "(notes)" or extra spaces. */
-const norm = (c: Cell) =>
+export const norm = (c: Cell) =>
   typeof c !== 'string'
     ? ''
     : c

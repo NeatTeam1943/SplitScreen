@@ -29,6 +29,7 @@ const db: Record<string, Data> = {
   'settings/x': { holdHours: 2 },
   'stream/x': { link: '' },
   'timers/x': {},
+  'infoBoard/x': { infoName: 'food', sheetLink: '' },
 }
 const withDiff = (d: Data) => {
   const diff = (o: Data) => ({
@@ -67,7 +68,7 @@ function can(who: Who, op: Op, path: string, data: Data = {}) {
 }
 
 test('the evaluator understood every rule in the file', () => {
-  assert.deepEqual(blocks.map((b) => b.col).sort(), ['birthdays', 'events', 'settings', 'stream', 'timers', 'users'])
+  assert.deepEqual(blocks.map((b) => b.col).sort(), ['birthdays', 'events', 'infoBoard', 'settings', 'stream', 'timers', 'users'])
   assert.equal(blocks.flatMap((b) => b.allows).length, src.match(/\ballow\b/g)!.length)
   assert.equal(src.match(/\bmatch\b/g)!.length, blocks.length + 1) // + the /databases wrapper: no hidden catch-all
   assert.doesNotMatch(src, /=\*\*/)
@@ -79,13 +80,15 @@ const READERS: Record<string, Who[]> = {
   timers: ['nobody', 'member', 'mentor'],
   birthdays: ['member', 'mentor'],
   settings: ['member', 'mentor'],
+  infoBoard: ['member', 'mentor'],
 }
+const READ_ONLY = ['timers', 'infoBoard']
 for (const [col, readers] of Object.entries(READERS))
-  test(`${col}: readable by exactly ${readers.map((r) => r ?? 'the public').join(', ')}; written by ${col === 'timers' ? 'nobody' : 'mentors only'}`, () => {
+  test(`${col}: readable by exactly ${readers.map((r) => r ?? 'the public').join(', ')}; written by ${READ_ONLY.includes(col) ? 'nobody' : 'mentors only'}`, () => {
     for (const who of [null, 'nobody', 'member', 'mentor']) {
       for (const op of ['get', 'list'] as const) assert.equal(can(who, op, `${col}/x`), readers.includes(who), `${who} ${op}`)
       for (const op of ['create', 'update', 'delete'] as const)
-        assert.equal(can(who, op, `${col}/x`, { a: 1 }), who === 'mentor' && col !== 'timers', `${who} ${op}`)
+        assert.equal(can(who, op, `${col}/x`, { a: 1 }), who === 'mentor' && !READ_ONLY.includes(col), `${who} ${op}`)
     }
   })
 

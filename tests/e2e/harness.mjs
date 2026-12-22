@@ -37,9 +37,11 @@ export async function start() {
     url,
     browser,
     /** seed: see Seed in fakes/state.ts. Requests off this machine are aborted. */
-    async open(seed = {}, contextOptions = { viewport: { width: 1280, height: 720 } }) {
+    async open(seed = {}, contextOptions = { viewport: { width: 1280, height: 720 } }, sheet) {
       const ctx = await browser.newContext(contextOptions)
       await ctx.route((u) => u.hostname !== '127.0.0.1', (r) => r.abort())
+      // sheet: route handler standing in for Google Sheets
+      if (sheet) await ctx.route('https://docs.google.com/**', sheet)
       await ctx.addInitScript((s) => { window.__seed = s }, { docs: docs(), ...seed })
       const page = await ctx.newPage()
       page.errors = []

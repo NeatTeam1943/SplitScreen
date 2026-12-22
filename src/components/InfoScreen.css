@@ -1,0 +1,47 @@
+/* Sizes follow the quadrant (container units, see .screen-wrapper) times --fit, set in InfoScreen.tsx. */
+.info {
+  --u: calc(min(1cqh, 0.62cqw) * var(--fit, 1));
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: calc(3 * var(--u)) 3cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(2 * var(--u));
+  overflow: hidden;
+  text-align: center;
+  color: #fff;
+  font-family: system-ui, 'Segoe UI', Arial, sans-serif;
+  overflow-wrap: anywhere;
+}
+.info-duty { background: #0b4f4a; --accent: #ffe14d; }
+.info-food { background: #7a3300; --accent: #ffe6a3; }
+.info-label {
+  padding: calc(0.8 * var(--u)) calc(4 * var(--u));
+  font-size: calc(6 * var(--u));
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: 999px;
+}
+.info-date { font-size: calc(6 * var(--u)); font-weight: 700; }
+.info-today { margin: auto 0; max-width: 100%; }
+.info-entry + .info-entry { margin-top: calc(2 * var(--u)); }
+.info-entry > span { display: block; }
+.info-entry .info-people { font-size: calc(14 * var(--u)); font-weight: 700; line-height: 1.15; color: var(--accent); }
+.info-entry .info-extra { font-size: calc(8.5 * var(--u)); font-weight: 700; line-height: 1.25; }
+.info-empty { margin: auto; font-size: calc(10 * var(--u)); font-weight: 700; line-height: 1.25; }
+.info-rest {
+  width: 100%;
+  box-sizing: border-box;
+  padding: calc(1.5 * var(--u)) calc(3 * var(--u));
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: calc(3 * var(--u));
+  font-size: calc(6.5 * var(--u));
+  line-height: 1.35;
+}
+.info-heading { font-weight: 700; }
+.info-row { display: flex; flex-wrap: wrap; gap: 0 calc(3 * var(--u)); text-align: start; font-weight: 700; }
+.info-day { flex: none; min-width: 6em; color: var(--accent); }
+.info-row .info-extra { font-weight: 500; }
+.info-note { font-size: calc(5 * var(--u)); font-weight: 700; color: var(--accent); }

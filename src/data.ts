@@ -45,21 +45,30 @@ export function watchRows<T>(from: Firestore, name: string, onRows: (rows: T[], 
 
 /**
  * Live rows of a collection. Firestore ends a listener for good once it is refused, so this
- * subscribes again whenever the signed-in user changes, and never returns rows (or an error)
+ * subscribes again after a minute and whenever the signed-in user changes, and never returns rows (or an error)
  * that belonged to another user. The timers' dates are public, so those stay up meanwhile.
  */
 export function useCollection<T>(name: string, enabled = true) {
   const uid = useSession().user?.uid ?? null
   const [state, setState] = useState<{ name: string; uid: string | null; rows: T[]; error: string | null } | null>(null)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (!enabled) return
-    return watchRows<T>(
+    let retry: number | undefined
+    const stop = watchRows<T>(
       db,
       name,
       (rows) => setState({ name, uid, rows, error: null }),
-      (e) => setState({ name, uid, rows: [], error: loadErrorMessage(e, uid !== null) }),
+      (e) => {
+        setState({ name, uid, rows: [], error: loadErrorMessage(e, uid !== null) })
+        retry = window.setTimeout(() => setAttempt((n) => n + 1), 60_000) // e.g. until the rules are published
+      },
     )
-  }, [name, enabled, uid])
+    return () => {
+      stop()
+      clearTimeout(retry)
+    }
+  }, [name, enabled, uid, attempt])
   const current = state?.name === name && state.uid === uid
   const usable = current || (state?.name === name && name === 'events')
   const rows: T[] = usable ? state.rows : NO_ROWS

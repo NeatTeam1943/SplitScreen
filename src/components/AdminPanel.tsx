@@ -7,18 +7,20 @@ import ConfirmButton from './ConfirmButton'
 import DataManager, { type ImportReport } from './DataManager'
 import UserManager from './UserManager'
 import StreamManager from './StreamManager'
+import InfoBoardManager from './InfoBoardManager'
 import { useDrafts } from './useDrafts'
 import './UserManager.css'
 import './DataManager.css'
 import './AdminPanel.css'
 
-type Tab = DataTab | 'users' | 'stream'
+type Tab = DataTab | 'users' | 'stream' | 'info'
 
 const TABS: { key: Tab; icon: string; label: string; sub: string }[] = [
   { key: 'frc', icon: '🤖', label: 'FRC', sub: 'FRC countdown dates — changes reach the screens after you press Save' },
   { key: 'ftc', icon: '⚙️', label: 'FTC', sub: 'FTC countdown dates — changes reach the screens after you press Save' },
   { key: 'birthdays', icon: '🎂', label: 'Birthdays', sub: 'Team birthdays — changes reach the screens after you press Save' },
   { key: 'stream', icon: '📺', label: 'Stream', sub: 'Choose what the stream screen shows — changes appear immediately' },
+  { key: 'info', icon: '📋', label: 'InfoBoard', sub: 'Show the food or תורנים sheet instead of Birthdays or Stream — changes appear immediately' },
   { key: 'users', icon: '👥', label: 'Users', sub: 'Choose what each person can see' },
 ]
 
@@ -121,6 +123,8 @@ function AdminPanel({ onUnsaved }: { onUnsaved?: (count: number) => void }) {
                     <UserManager />
                   ) : tab === 'stream' ? (
                     <StreamManager />
+                  ) : tab === 'info' ? (
+                    <InfoBoardManager />
                   ) : (
                     <DataManager tab={tab} drafts={drafts} report={report} setReport={setReport} />
                   )}

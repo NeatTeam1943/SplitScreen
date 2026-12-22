@@ -133,3 +133,21 @@
   .dm-bar { padding: 8px 0; gap: 6px; }
   .dm-bar button, .dm-bar .dm-add, .dm-upload { padding: 0 10px; font-size: 16px; }
 }
+
+/* InfoBoard tab */
+.info-choice { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 20px; }
+.info-choice button {
+  flex: 1 1 160px;
+  min-height: 52px;
+  padding: 6px 12px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+  background: #3a3c48;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.info-choice button[aria-pressed='true'] { background: #3b5bff; }
+.info-choice button:disabled { opacity: 0.45; cursor: default; }
+.info-choice small { display: block; font-size: 14px; font-weight: 500; }

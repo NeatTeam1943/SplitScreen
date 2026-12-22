@@ -88,7 +88,7 @@ function UserManager() {
 
     <div className="users-legend">
       <span><b>Nothing</b> – timers only</span>
-      <span><b>Team member</b> – + birthdays and stream</span>
+      <span><b>Team member</b> – + birthdays, stream and InfoBoard</span>
       <span><b>Mentor</b> – + manage users</span>
     </div>
     </>

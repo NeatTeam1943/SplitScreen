@@ -15,6 +15,7 @@ interface Seed {
   roleDelay?: number // ms before a user's own document (their role) loads
   roleError?: string // code with which loading the role fails
   offline?: boolean // no connection when the page opens
+  infoBoardRefused?: boolean // rules without the infoBoard section
   docs?: Record<string, Record<string, Doc>>
 }
 const seed: Seed = (window as unknown as { __seed?: Seed }).__seed ?? {}
@@ -27,6 +28,7 @@ export const state = {
   popupError: seed.popupError ?? null,
   popupCalls: [] as Record<string, string>[],
   legacyRules: seed.legacyRules ?? false,
+  infoBoardRefused: seed.infoBoardRefused ?? false,
   roleDelay: seed.roleDelay ?? 0,
   roleError: seed.roleError ?? null,
   offline: seed.offline ?? false,
@@ -45,13 +47,14 @@ export const notifyAuth = () => state.authListeners.forEach((l) => l(state.auth.
 const role = () => state.docs.users?.[state.auth.currentUser?.uid ?? '']?.role
 export const allowed = (op: 'read' | 'write', col: string, id: string, anon = false) => {
   if (anon) return op === 'read' && col === 'events' && !state.legacyRules
+  if (col === 'infoBoard' && state.infoBoardRefused) return false
   const signedIn = !!state.auth.currentUser
   const mentor = role() === 'mentor'
   const team = mentor || role() === 'teammember'
   if (col === 'users') return mentor || (signedIn && id === state.auth.currentUser!.uid)
   if (op === 'write') return mentor && ['birthdays', 'events', 'settings', 'stream'].includes(col)
   if (col === 'events') return signedIn || !state.legacyRules
-  if (col === 'birthdays' || col === 'settings' || col === 'stream') return team
+  if (col === 'birthdays' || col === 'settings' || col === 'stream' || col === 'infoBoard') return team
   if (col === 'timers') return signedIn
   return false
 }

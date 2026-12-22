@@ -93,6 +93,19 @@ Mentors edit all of this in the admin panel; the structure is listed for referen
 3. Go to Firestore Database
 4. Create the database in production mode and publish `firestore.rules` (see [Hosting & login](#hosting--login)); never use test mode, it makes birthdays and users public
 
+#### Collection: `infoBoard` (approved people only, edited in the Firebase console)
+- One document per content; `infoName` is `food` or `תורנים`
+  ```json
+  { "infoName": "food", "sheetLink": "https://docs.google.com/spreadsheets/d/SHEET_ID/edit?gid=0#gid=0" }
+  ```
+
+A mentor chooses in the admin panel, under InfoBoard, whether each one replaces the Birthdays or the Stream quadrant (stored in `settings/infoBoard`).
+
+- The page has no server and no Google permissions, so it can only read a sheet that anyone with the link may view. A Restricted sheet shows an error, also to approved people: approval in this app gives no access to a sheet. Every approved person's browser receives the link, and its developer console shows it if a request fails.
+- **תורנים**: columns A:D with the headers תאריך, תורנים, בוצע, מחליפים. Shows today and the days left until Saturday; join names with `+`.
+- **food**: columns A:I, headers in row 4: one תאריך, two pairs of שם פרטי with שם משפחה beside it, and one מה מביאים (accepted variants are listed in `src/infoBoard.ts`). Other and hidden columns are ignored, and nothing to the right of I is requested. If the headers don't match exactly nothing is shown, and the InfoBoard tab lists the ones found.
+- Dates are DD/MM/YYYY; "today" is the date in Israel. Sheets are read again every 5 minutes.
+
 ## Usage
 
 1. Install dependencies: `npm install`
