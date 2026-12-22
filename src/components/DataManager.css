@@ -75,7 +75,7 @@
 .dm-actions .dm-cancel, .dm-actions .dm-del { padding: 0; }
 .dm-actions .dm-del { background: rgba(255, 80, 80, 0.15); }
 .dm-actions .dm-del.asking, .dm-bar .asking { padding: 0 10px; background: #c93434; }
-.dm-actions button:disabled, .dm-add:disabled { opacity: 0.45; cursor: default; }
+.dm-actions button:disabled, .dm-add:disabled, .dm-saveall:disabled, .dm-hold input:disabled { opacity: 0.45; cursor: default; }
 
 .dm-add, .dm-bar .dm-add { padding: 0 20px; font-size: 20px; background: #3b5bff; border-radius: 12px; }
 .dm-bar {

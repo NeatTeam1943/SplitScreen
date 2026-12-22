@@ -26,9 +26,10 @@ const NO_ROWS: never[] = []
 /**
  * Live rows of a collection, starting with the server's first answer. Without a connection Firestore
  * first reports an empty collection from its cache; taken at face value that reads as "nothing
- * planned" on the screens and "somebody deleted this row" in the editor.
+ * planned" on the screens and "somebody deleted this row" in the editor. When the connection is lost
+ * later, the same rows are reported again with fromCache set.
  */
-export function watchRows<T>(from: Firestore, name: string, onRows: (rows: T[]) => void, onError: (e: Error) => void) {
+export function watchRows<T>(from: Firestore, name: string, onRows: (rows: T[], fromCache: boolean) => void, onError: (e: Error) => void) {
   let answered = false
   // Metadata changes are needed to hear that a collection really is empty.
   return onSnapshot(
@@ -36,7 +37,7 @@ export function watchRows<T>(from: Firestore, name: string, onRows: (rows: T[]) 
     { includeMetadataChanges: true },
     (snap) => {
       answered ||= !snap.metadata.fromCache
-      if (answered) onRows(snap.docs.map((d) => ({ ...d.data(), id: d.id }) as T))
+      if (answered) onRows(snap.docs.map((d) => ({ ...d.data(), id: d.id }) as T), snap.metadata.fromCache)
     },
     onError,
   )

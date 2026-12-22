@@ -19,12 +19,31 @@ export type ImportReport = { file: string } & (
 const TAB_NAMES: Record<DataTab, string> = { frc: 'FRC', ftc: 'FTC', birthdays: 'Birthdays' }
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-/** Like useCollection, but null until the server answered: "not loaded" must not look like "deleted" or "no duplicates". */
+/**
+ * Like useCollection, but null until the server answered: "not loaded" must not look like "deleted" or "no duplicates".
+ * fresh: these are the server's rows now, not what was left when the connection dropped.
+ */
 function useLive<T>(name: string) {
   const [rows, setRows] = useState<T[] | null>(null)
+  const [fresh, setFresh] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => watchRows<T>(db, name, setRows, (e) => setError(e.message)), [name])
-  return { rows, error }
+  useEffect(
+    () =>
+      watchRows<T>(
+        db,
+        name,
+        (r, fromCache) => {
+          setRows(r)
+          setFresh(!fromCache)
+        },
+        (e) => {
+          setFresh(false)
+          setError(e.message)
+        },
+      ),
+    [name],
+  )
+  return { rows, fresh, error }
 }
 
 // Outside the component so React runs it once, when the message appears.
@@ -36,6 +55,7 @@ function RowEditor(props: {
   live?: Values
   draft?: Draft
   gone: boolean // someone else deleted the row being edited
+  fresh: boolean // otherwise nothing is saved or deleted: it would be done later, over changes nobody saw
   now: Date
   onEdit: (field: Field, text: string) => void
   onSave: (d: Draft) => void
@@ -72,7 +92,7 @@ function RowEditor(props: {
       noValidate
       onSubmit={(e) => {
         e.preventDefault()
-        if (draft && !props.gone) props.onSave(draft)
+        if (draft && !props.gone && props.fresh) props.onSave(draft)
       }}
     >
       {input('title', bday ? 'Name' : 'Title', bday ? 'Name' : 'Title')}
@@ -90,7 +110,7 @@ function RowEditor(props: {
       <span className="dm-actions">
         {draft && (
           <>
-            <button type="submit" className="dm-save" aria-label={`Save ${name}`} disabled={draft.saving || props.gone}>
+            <button type="submit" className="dm-save" aria-label={`Save ${name}`} disabled={draft.saving || props.gone || !props.fresh}>
               {draft.saving ? 'Saving…' : '✓ Save'}
             </button>
             <button type="button" className="dm-cancel" aria-label={`Cancel ${name}`} title="Discard these changes" disabled={draft.saving} onClick={props.onCancel}>
@@ -99,7 +119,7 @@ function RowEditor(props: {
           </>
         )}
         {live && (
-          <ConfirmButton className="dm-del" label={`Delete ${name}`} ask="Delete?" disabled={draft?.saving} onConfirm={props.onDelete}>
+          <ConfirmButton className="dm-del" label={`Delete ${name}`} ask="Delete?" disabled={draft?.saving || !props.fresh} onConfirm={props.onDelete}>
             🗑
           </ConfirmButton>
         )}
@@ -139,6 +159,9 @@ function ReportView({ report, onClose }: { report: ImportReport; onClose: () => 
           {report.plan.duplicates > 0 && <p>{plural(report.plan.duplicates, 'duplicate')} skipped.</p>}
           {report.plan.noTime > 0 && <p>{plural(report.plan.noTime, 'event')} had no time and will use 00:00.</p>}
           {report.plan.past > 0 && <p>{plural(report.plan.past, 'event is', 'events are')} already in the past.</p>}
+          {report.plan.thisYear > 0 && (
+            <p>{plural(report.plan.thisYear, 'birthday has', 'birthdays have')} a date in this year. Check that they are birthdays and not events.</p>
+          )}
           {report.plan.ignored.length > 0 && (
             <p>
               Columns not recognised, so not used: {report.plan.ignored.map((h, i) => (
@@ -192,7 +215,10 @@ function DataManager({ tab, drafts: store, report, setReport }: { tab: DataTab; 
     }
   }
 
+  const { fresh } = isBirthdays ? birthdays : events
   const loaded = (isBirthdays ? birthdays : events).rows !== null
+  // Until then the default would be shown as if it were the saved number.
+  const holdKnown = !settings.loading && !settings.error
   const live = new Map<string, Values>(
     isBirthdays
       ? [...(birthdays.rows ?? [])]
@@ -263,6 +289,7 @@ function DataManager({ tab, drafts: store, report, setReport }: { tab: DataTab; 
       live={live.get(id)}
       draft={draft}
       gone={!!draft && !draft.isNew && loaded && !live.has(id)}
+      fresh={fresh}
       now={now}
       onEdit={(field, text) => {
         if (!draft) reveal.current = { id, focus: false }
@@ -293,12 +320,13 @@ function DataManager({ tab, drafts: store, report, setReport }: { tab: DataTab; 
         <label className="dm-hold dm-global">
           <span>Keep every birthday on screen for</span>
           <input
-            key={bdayHold}
+            key={holdKnown ? bdayHold : 'unknown'}
             type="number"
             min={0}
             step="any"
             dir="ltr"
-            defaultValue={bdayHold}
+            defaultValue={holdKnown ? bdayHold : ''}
+            disabled={!holdKnown || !fresh}
             onBlur={(e) => {
               const n = parseFloat(e.target.value)
               if (!isFinite(n) || n < 0) e.target.value = String(bdayHold)
@@ -311,6 +339,11 @@ function DataManager({ tab, drafts: store, report, setReport }: { tab: DataTab; 
 
       <div className="dm-list" ref={list}>
         {!loaded && !err && <p className="users-sub">Loading… (waiting for the connection)</p>}
+        {loaded && !fresh && !err && (
+          <p className="users-sub" role="status">
+            No connection. You can keep editing; saving works again when it is back.
+          </p>
+        )}
         {loaded && !live.size && !drafts.length && <p className="users-sub">Nothing here yet.</p>}
         {rows}
       </div>
@@ -320,14 +353,14 @@ function DataManager({ tab, drafts: store, report, setReport }: { tab: DataTab; 
         <p>
           An .xlsx file whose first row names the columns, in any order: <bdi>שם</bdi> / name, <bdi>תאריך</bdi> / date (DD/MM/YYYY
           {isBirthdays && ' or DD/MM'}), and optionally <bdi>שעה</bdi> / time, hold hours, and <bdi>סוג</bdi> / type (FRC, FTC or{' '}
-          <bdi>יום הולדת</bdi>). Rows without a type go to the open tab.
+          <bdi>יום הולדת</bdi>). Rows without a type go to the open tab{isBirthdays && ', unless they look like events'}.
         </p>
       </details>
 
       <div className="dm-bar">
         {drafts.length > 1 && (
           <>
-            <button type="button" className="dm-saveall" onClick={() => drafts.forEach((d) => (d.isNew || live.has(d.id)) && store.save(d, live.get(d.id)))}>
+            <button type="button" className="dm-saveall" disabled={!fresh} onClick={() => drafts.forEach((d) => (d.isNew || live.has(d.id)) && store.save(d, live.get(d.id)))}>
               ✓ Save all ({drafts.length})
             </button>
             <ConfirmButton

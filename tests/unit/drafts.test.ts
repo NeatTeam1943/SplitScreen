@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { edit, eventValues, newDraft, parseHold, shown, toWrite, type Draft } from '../../src/drafts.ts'
+import { changedSince, edit, eventValues, newDraft, parseHold, shown, toWrite, type Draft } from '../../src/drafts.ts'
 import { fromIsraeli, nextBirthday } from '../../src/dates.ts'
 
 const iso = fromIsraeli('05/03/2031 18:30')
@@ -35,7 +35,7 @@ test('new rows have the exact document shape', () => {
   assert.deepEqual(toWrite(newDraft('n', 'birthdays', { title: 'N', date: '5/3' })), { data: { name: 'N', date: '03-05' } })
 })
 test('invalid input is refused with a message', () => {
-  for (const d of [newDraft('n', 'frc'), touch('title', '  ')[0], touch('date', '31/02/2031')[0], touch('date', '')[0], touch('hold', '-1')[0], touch('hold', '', [], { ...live, hold: '3' })[0], newDraft('n', 'birthdays', { title: 'N', date: '31/04' })])
+  for (const d of [newDraft('n', 'frc'), touch('title', '  ')[0], touch('date', '31/02/2031')[0], touch('date', '')[0], touch('hold', '-1')[0], newDraft('n', 'birthdays', { title: 'N', date: '31/04' })])
     assert.ok('error' in toWrite(d), JSON.stringify(d.edits))
   assert.equal(parseHold('abc'), null)
 })
@@ -50,4 +50,16 @@ test('typing the old text back over somebody else\'s change does replace it', ()
   const d = touch('title', 'Alpha', touch('title', 'x'))[0]
   assert.deepEqual(toWrite(d, { ...live, title: 'Theirs' }), { data: { title: 'Alpha' } })
   assert.deepEqual(toWrite(touch('title', 'Same')[0], { ...live, title: 'Same' }), { data: {} })
+})
+test('clearing the hours means the default, also over somebody else\'s value', () => {
+  assert.deepEqual(toWrite(touch('hold', '', [], { ...live, hold: '3' })[0]), { data: { holdHours: 2 } })
+  const d = touch('hold', '', touch('hold', '3'))[0]
+  assert.deepEqual(toWrite(d), { data: {} })
+  assert.deepEqual(toWrite(d, { ...live, hold: '5' }), { data: { holdHours: 2 } })
+})
+test('a save is stale only if a field being edited changed since it was on screen', () => {
+  const d = touch('title', 'Mine')[0]
+  assert.equal(changedSince(d, live, live), false)
+  assert.equal(changedSince(d, live, { ...live, date: 'other', hold: '9' }), false)
+  assert.equal(changedSince(d, live, { ...live, title: 'Theirs' }), true)
 })

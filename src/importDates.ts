@@ -17,7 +17,8 @@ export interface ImportPlan {
   errors: { row: number; message: string }[]
   noTime: number
   past: number
-  ignored: string[] // headers of columns that weren't used
+  thisYear: number // birthdays whose date is in the current year: maybe really events
+  ignored: string[] // columns that weren't used: the header, or the letter if it has none
 }
 
 export const MAX_ROWS = 1000
@@ -136,6 +137,8 @@ function parseHoldCell(c: Cell): string {
   return String(n)
 }
 
+const columnLetter = (i: number): string => (i > 25 ? columnLetter(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26))
+
 /** Finds the header row (a title above it is fine) and which column is which. */
 function findColumns(rows: SheetRow[]) {
   for (const [i, r] of rows.slice(0, 10).entries()) {
@@ -157,7 +160,16 @@ function findColumns(rows: SheetRow[]) {
     })
     if (!found.has('name') || !found.has('date')) continue
     if (twice) throw new Error(`Two columns could be the ${twice}. Keep only one of them and upload again.`)
-    return { found, birthdayList, ignored, data: rows.slice(i + 1) }
+    // Columns that hold something but have no name to report.
+    const data = rows.slice(i + 1)
+    const unnamed = new Set<number>()
+    for (const { cells } of data)
+      cells.forEach((c, col) => {
+        const head = r.cells[col]
+        if (!isBlank(c) && (isBlank(head) || typeof head !== 'string')) unnamed.add(col)
+      })
+    ignored.push(...[...unnamed].sort((a, b) => a - b).map((col) => `column ${columnLetter(col)}`))
+    return { found, birthdayList, ignored, data }
   }
   throw new Error('No header row found. The first row must name the columns: שם / name and תאריך / date.')
 }
@@ -169,7 +181,7 @@ export function planImport(sheet: SheetRow[], open: DataTab, existing: ImportRow
   const filled = sheet.filter((r) => r.cells.some((c) => !isBlank(c)))
   const { found, birthdayList, ignored, data } = findColumns(filled)
   if (data.length > MAX_ROWS) throw new Error(`The sheet has ${data.length} rows; the limit is ${MAX_ROWS}. Split the file.`)
-  const plan: ImportPlan = { rows: [], duplicates: 0, errors: [], noTime: 0, past: 0, ignored }
+  const plan: ImportPlan = { rows: [], duplicates: 0, errors: [], noTime: 0, past: 0, thisYear: 0, ignored }
   const seen = new Map(existing.map((r) => [keyOf(r), r.hold]))
 
   for (const { row, cells } of data) {
@@ -184,10 +196,19 @@ export function planImport(sheet: SheetRow[], open: DataTab, existing: ImportRow
       const out: ImportRow = { tab, title, date: '', hold: '' }
       let when: Date | null = null
       let time: Wall['time']
+      let thisYear = false
       if (tab === 'birthdays') {
-        // Without a type the row is only a birthday because of the open tab, so check it could be one.
-        if (isBlank(at('type')) && (w.time || !isBlank(at('time')) || !isBlank(at('hold')) || w.y > now.getFullYear()))
-          throw 'this looks like an event, not a birthday: write FRC, FTC or birthday (יום הולדת) in the type column'
+        // Without a type or a birthday header the row is only a birthday because of the open tab, so check it could be one.
+        if (isBlank(at('type')) && !birthdayList) {
+          // 00:00 is what exports add to a plain date, so it says nothing.
+          const timed = [w.time, parseTimeCell(at('time'))].some((t) => t && (t[0] || t[1]))
+          const twoDigits = w.y >= 0 && w.y < 100
+          const year = twoDigits ? w.y + (2000 + w.y > now.getFullYear() + 10 ? 1900 : 2000) : w.y // "75" is 1975, "31" is 2031
+          if (timed || !isBlank(at('hold')) || year > now.getFullYear())
+            throw 'this looks like an event, not a birthday: write FRC, FTC or birthday (יום הולדת) in the type column'
+          // Excel completes a typed "15/03" with the current year, so this can be either.
+          thisYear = year === now.getFullYear()
+        }
         const md = w.y > 99 ? localDate(w.y, w.mo, w.d, 12) && monthDay(w.mo, w.d) : monthDay(w.mo, w.d)
         if (!md) throw 'the date is not a real day'
         out.date = bdayToIsraeli(md)
@@ -214,6 +235,7 @@ export function planImport(sheet: SheetRow[], open: DataTab, existing: ImportRow
       }
       seen.set(key, out.hold || String(DEFAULT_HOLD_HOURS))
       plan.rows.push(out)
+      if (thisYear) plan.thisYear++
       if (when && !time) plan.noTime++
       if (when && when < now) plan.past++
     } catch (e) {

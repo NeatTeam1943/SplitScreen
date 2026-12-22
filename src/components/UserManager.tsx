@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { collection, doc, onSnapshot, updateDoc } from 'firebase/firestore'
+import { doc, updateDoc } from 'firebase/firestore'
+import { watchRows } from '../data'
 import { auth, db } from '../firebase/config'
 import { ROLES, ROLE_LABELS, type Role } from '../roles'
 import './UserManager.css'
@@ -21,15 +22,16 @@ const initials = (u: UserRow) =>
 
 // Mentor-only panel: lists every user and lets the mentor change their role.
 function UserManager() {
-  const [users, setUsers] = useState<UserRow[]>([])
+  const [users, setUsers] = useState<UserRow[] | null>(null) // null until the server answered
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState<string | null>(null)
 
   useEffect(() => {
-    return onSnapshot(
-      collection(db, 'users'),
-      (snap) => {
-        const rows = snap.docs.map((d) => ({ ...d.data(), uid: d.id }) as UserRow)
+    return watchRows<Omit<UserRow, 'uid'> & { id: string }>(
+      db,
+      'users',
+      (docs) => {
+        const rows = docs.map(({ id, ...u }) => ({ ...u, uid: id }))
         rows.sort((a, b) => (a.email || '').localeCompare(b.email || ''))
         setUsers(rows)
       },
@@ -54,7 +56,8 @@ function UserManager() {
     {error && <p className="users-error">{error}</p>}
 
     <div className="users-list">
-      {users.map((u) => {
+      {!users && !error && <p className="users-sub">Loading… (waiting for the connection)</p>}
+      {users?.map((u) => {
         const isMe = u.uid === auth.currentUser?.uid
         return (
           <div className="user-row" key={u.uid}>

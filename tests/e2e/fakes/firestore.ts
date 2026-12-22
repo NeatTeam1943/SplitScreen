@@ -3,7 +3,7 @@ import { allowed, state } from './state'
 
 type Data = Record<string, unknown>
 type Ref = { col: string; id?: string; anon?: boolean } // anon: through an app without auth
-type Sub = { ref: Ref; next: (s: unknown) => void }
+type Sub = { ref: Ref; next: (s: unknown) => void; meta: boolean }
 const subs = new Set<Sub>()
 
 export const getFirestore = (app: { name: string }) => ({ anon: app.name === 'public-timers' })
@@ -18,10 +18,10 @@ const deny = (op: string, ref: Ref) => {
 }
 const docSnap = (col: string, id: string) => {
   const d = state.docs[col]?.[id]
-  return { id, exists: () => !!d, data: () => (d ? { ...d } : undefined) }
+  return { id, exists: () => !!d, data: () => (d ? { ...d } : undefined), metadata: { fromCache: state.offline } }
 }
-const snap = (r: Ref) =>
-  r.id ? docSnap(r.col, r.id) : { docs: state.offline ? [] : Object.keys(state.docs[r.col] ?? {}).map((id) => docSnap(r.col, id)), metadata: { fromCache: state.offline } }
+const snap = (r: Ref, cached = false) =>
+  r.id ? docSnap(r.col, r.id) : { docs: state.offline && !cached ? [] : Object.keys(state.docs[r.col] ?? {}).map((id) => docSnap(r.col, id)), metadata: { fromCache: state.offline } }
 
 const roleFailure = (ref: Ref) =>
   ref.col === 'users' && ref.id && state.roleError ? Object.assign(new Error('failed'), { code: state.roleError }) : null
@@ -35,7 +35,7 @@ export const onSnapshot = (ref: Ref, ...args: [Next, Err?] | [object, Next, Err?
     queueMicrotask(() => err?.(failure))
     return () => {}
   }
-  const sub: Sub = { ref, next: next as Sub['next'] }
+  const sub: Sub = { ref, next: next as Sub['next'], meta: typeof args[0] === 'object' }
   // Like the real SDK: a rejected listener is dead and never recovers by itself.
   if (!allowed('read', ref.col, ref.id ?? '', ref.anon)) {
     const e = deny('read', ref)
@@ -64,10 +64,11 @@ const write = async (op: string, ref: Ref, data?: Data, merge = false) => {
 }
 const notify = (ref: Ref) =>
   !state.offline && subs.forEach((s) => s.ref.col === ref.col && (!s.ref.id || s.ref.id === ref.id) && s.next(snap(s.ref)))
-// Offline, new listeners get an empty cached snapshot, as from the real SDK; existing ones just stay quiet.
+// Offline, new listeners get an empty cached snapshot, as from the real SDK; existing ones that asked
+// for metadata changes get their rows again, marked fromCache.
 state.setOffline = (offline) => {
   state.offline = offline
-  if (!offline) subs.forEach((s) => s.next(snap(s.ref)))
+  subs.forEach((s) => (!offline || s.meta) && s.next(snap(s.ref, true)))
 }
 state.remote = (col, id, data) => {
   if (data) (state.docs[col] ??= {})[id] = data
@@ -76,6 +77,18 @@ state.remote = (col, id, data) => {
 }
 export const setDoc = (ref: Ref, data: Data, o?: { merge?: boolean }) => write('set', ref, data, o?.merge)
 export const updateDoc = (ref: Ref, data: Data) => write('update', ref, data, true)
+// Reads the server, never the cache, and fails without a connection.
+export const runTransaction = async <T>(_db: unknown, fn: (tx: object) => Promise<T>) => {
+  if (state.offline) throw Object.assign(new Error('unavailable'), { code: 'unavailable' })
+  const writes: (() => Promise<void>)[] = []
+  const result = await fn({
+    get: getDoc,
+    update: (r: Ref, d: Data) => void writes.push(() => write('update', r, d, true)),
+    set: (r: Ref, d: Data) => void writes.push(() => write('set', r, d)),
+  })
+  for (const w of writes) await w()
+  return result
+}
 export const deleteDoc = (ref: Ref) => write('delete', ref)
 export const addDoc = async (ref: Ref, data: Data) => {
   const r = doc(ref)

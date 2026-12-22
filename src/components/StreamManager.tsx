@@ -9,7 +9,7 @@ const STREAM_DOC = () => doc(db, 'stream', 'link')
 
 // Mentor-only: choose what the stream screen shows (a pasted link, a live FIRST stream, or automatic).
 function StreamManager() {
-  const [current, setCurrent] = useState<string>('')
+  const [current, setCurrent] = useState<string | null>(null) // null until known
   const [input, setInput] = useState('')
   const [live, setLive] = useState<Webcast[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -18,7 +18,9 @@ function StreamManager() {
     () =>
       onSnapshot(
         STREAM_DOC(),
-        (snap) => setCurrent(((snap.data()?.link as string | undefined) ?? '').trim()),
+        { includeMetadataChanges: true },
+        // Without a connection, "no document" only means that none is cached.
+        (snap) => (snap.exists() || !snap.metadata.fromCache) && setCurrent(((snap.data()?.link as string | undefined) ?? '').trim()),
         (e) => setError(e.message),
       ),
     [],
@@ -52,7 +54,7 @@ function StreamManager() {
       {error && <p className="users-error">{error}</p>}
 
       <p className="users-sub" style={{ overflowWrap: 'anywhere' }}>
-        Now showing: <b dir="ltr">{current || 'Automatic (The Blue Alliance)'}</b>
+        Now showing: <b dir="ltr">{current ?? 'Loading…'}{current === '' && 'Automatic (The Blue Alliance)'}</b>
       </p>
 
       <div className="dm-row" style={{ margin: '12px 0 20px' }}>

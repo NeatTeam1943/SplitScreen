@@ -94,3 +94,25 @@ test('a blank hold and the default hold are the same row', () => {
   const p = plan([['name', 'date', 'hold'], ['Cup', '1/2/2031'], ['Cup', '1/2/2031', 2]])
   assert.deepEqual([p.rows.length, p.duplicates, p.errors.length], [1, 1, 0])
 })
+test('a birthday header settles it: exported midnight or birth times are not events', () => {
+  for (const head of ['תאריך לידה', 'birthday'])
+    for (const date of ['15/03/2009 00:00', '2009-03-15T00:00:00', '15/03/2009 07:20', '15/03/2026', at(39887)] as Cell[]) {
+      const p = plan([['שם', head], ['X', date]], 'birthdays')
+      assert.deepEqual([p.errors, p.rows[0]?.date], [[], '15/03'], `${head} ${JSON.stringify(date)}`)
+    }
+  assert.deepEqual(plan([['name', 'birthday', 'time'], ['X', '15/03/2009', '07:20']], 'birthdays').errors, [])
+})
+test('without a birthday header: midnight says nothing, a coming year means an event, this year is flagged', () => {
+  const b = (date: Cell, time?: Cell) => plan([['שם', 'תאריך', 'שעה'], ['X', date, time]], 'birthdays')
+  for (const [date, time] of [['15/03/2009 00:00'], ['2009-03-15T00:00:00'], ['15/03/2009', '00:00'], ['15/03/09'], ['15/03/75']]) {
+    assert.deepEqual([b(date, time).rows[0]?.date, b(date, time).thisYear], ['15/03', 0], date)
+  }
+  for (const date of ['30/12/2027', '30/12/31', '30/12/2009 18:00']) assert.match(b(date).errors[0]?.message ?? '', /looks like an event/, date)
+  assert.match(b('15/03/2009 00:00', '18:30').errors[0].message, /looks like an event/)
+  // Excel turns a typed "30/12" into this year's date, so it may well be a birthday: import it, but say so.
+  for (const date of ['10/11/2026', '30/12/2026', '30/12/26', at(46386)] as Cell[]) assert.deepEqual([b(date).rows.length, b(date).thisYear], [1, 1], JSON.stringify(date))
+})
+test('columns with data under a blank or numeric header are reported by letter', () => {
+  const p = plan([['name', 'date', '', 7, undefined, ''], ['Cup', '1/2/2031', '18:30', 'x'], ['Cup 2', '1/2/2031', undefined, undefined, 'note']])
+  assert.deepEqual(p.ignored, ['column C', 'column D', 'column E'])
+})

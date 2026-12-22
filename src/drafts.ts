@@ -1,6 +1,6 @@
 // Unconfirmed edits in the admin panel. Pure, so it can be unit-tested with `node --test`.
 import type { Birthday, Board, TimerEvent } from './data'
-import { bdayFromIsraeli, bdayToIsraeli, fromIsraeli, toIsraeli } from './dates.ts'
+import { DEFAULT_HOLD_HOURS, bdayFromIsraeli, bdayToIsraeli, fromIsraeli, toIsraeli } from './dates.ts'
 
 export type DataTab = Board | 'birthdays'
 
@@ -58,6 +58,10 @@ export const parseHold = (text: string) => {
   return /^\d+(\.\d+)?$|^\.\d+$/.test(t) ? Number(t) : null
 }
 
+/** Whether a field this draft edits is different on the server from what was on screen: then ask again before replacing it. */
+export const changedSince = (d: Draft, seen: Values, server: Values) =>
+  (Object.keys(d.edits) as Field[]).some((f) => server[f] !== seen[f])
+
 /**
  * The Firestore fields to write (all for a new row, otherwise only those that differ from the row as it
  * is now), or why it can't be saved.
@@ -79,7 +83,7 @@ export function toWrite(d: Draft, live: Values = d.base): { data: Record<string,
     if (d.isNew || date !== parseDate(d.tab, live.date)) data.date = date
   }
   if (!bday && changed('hold') && !(d.isNew && !v.hold.trim())) {
-    const hold = parseHold(v.hold)
+    const hold = v.hold.trim() ? parseHold(v.hold) : DEFAULT_HOLD_HOURS // cleared: back to the default
     if (hold === null) return { error: 'Hours after must be a number, 0 or more.' }
     data.holdHours = hold
   }
