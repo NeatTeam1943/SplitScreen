@@ -51,21 +51,20 @@ function StreamManager() {
     <>
       {error && <p className="users-error">{error}</p>}
 
-      <p className="users-sub">
+      <p className="users-sub" style={{ overflowWrap: 'anywhere' }}>
         Now showing: <b dir="ltr">{current || 'Automatic (The Blue Alliance)'}</b>
       </p>
 
-      <div className="dm-row" style={{ marginBottom: 20 }}>
+      <div className="dm-row" style={{ margin: '12px 0 20px' }}>
         <input
           dir="ltr"
-          style={{ width: 'auto', textAlign: 'left' }}
+          aria-label="Stream link"
           placeholder="Paste a YouTube or Twitch link"
           value={input}
           onChange={(e) => setInput(e.target.value)}
         />
         <button
           className="dm-add"
-          style={{ width: 'auto', padding: '12px 22px', opacity: valid ? 1 : 0.4 }}
           disabled={!valid}
           onClick={() => setLink(input.trim()).then(() => setInput(''))}
         >
@@ -79,11 +78,11 @@ function StreamManager() {
         {live && picks.length === 0 && <p className="users-sub">No live streams found right now.</p>}
         {picks.map(({ w, link }) => (
           <div className="dm-row" key={link}>
-            <span style={{ flex: 1 }} dir="ltr">
+            <span dir="ltr">
               {webcastLabel(w)}
               {link === current && ' ✓'}
             </span>
-            <button className="dm-add" style={{ width: 'auto', padding: '10px 18px' }} onClick={() => setLink(link)}>
+            <button className="dm-add" onClick={() => setLink(link)}>
               Show
             </button>
           </div>
@@ -92,7 +91,7 @@ function StreamManager() {
 
       <button
         className="dm-add"
-        style={{ background: 'rgba(255,255,255,0.1)' }}
+        style={{ width: '100%', marginBottom: 12, background: 'rgba(255,255,255,0.1)' }}
         disabled={!current}
         onClick={() => run(() => deleteDoc(STREAM_DOC()))}
       >

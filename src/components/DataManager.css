@@ -1,24 +1,16 @@
-.data-btn { right: 68px; }
-
-.dm-tabs { display: flex; gap: 8px; margin-bottom: 20px; }
-.dm-tabs button {
-  flex: 1;
-  padding: 12px;
-  font-size: 20px;
-  font-weight: 700;
-  color: #cfd3de;
-  background: rgba(255, 255, 255, 0.06);
-  border: 0;
-  border-radius: 12px;
-}
-.dm-tabs button.active { background: #3b5bff; color: #fff; }
-
-.dm-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+/* Generic line of controls (Stream tab) */
 .dm-row { display: flex; gap: 10px; align-items: center; }
-.dm-row input {
-  flex: 1;
+.dm-row input { flex: 1; }
+.dm-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.dm-row input,
+.dm-item input,
+.dm-hold input {
   min-width: 0;
-  padding: 12px 14px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  font-family: inherit;
   font-size: 18px;
   color: #f2f4f8;
   background: rgba(255, 255, 255, 0.07);
@@ -26,30 +18,118 @@
   border-radius: 10px;
   color-scheme: dark;
 }
-.dm-row input[dir='ltr'] { flex: 0 0 auto; width: 11em; text-align: center; font-variant-numeric: tabular-nums; }
+.dm-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+
+/* One date or birthday */
+.dm-item {
+  display: grid;
+  grid-template-columns: 1fr 12.5em auto auto;
+  grid-template-areas: 'title date hold actions' '. heb heb heb';
+  column-gap: 10px;
+  align-items: center;
+  scroll-margin: 12px 0 84px; /* bottom: the sticky bar */
+}
+.dm-item.draft {
+  padding: 10px;
+  background: rgba(255, 201, 77, 0.07);
+  border: 1px solid rgba(255, 201, 77, 0.45);
+  border-radius: 14px;
+}
+/* The extra buttons go below, or the title gets too narrow to read. */
+.dm-item.draft:not(.bday) {
+  grid-template-columns: 1fr 12.5em auto;
+  grid-template-areas: 'title date hold' '. heb actions';
+  row-gap: 6px;
+}
+.dm-item .dm-title { grid-area: title; }
+.dm-item .dm-date { grid-area: date; text-align: center; font-variant-numeric: tabular-nums; }
+.dm-item > .dm-hold { grid-area: hold; }
+.dm-heb { grid-area: heb; padding: 2px 6px 0; font-size: 16px; line-height: 1.35; color: #b9bdca; }
+.dm-past { color: #ffc94d; white-space: nowrap; }
+.dm-actions { grid-area: actions; display: flex; gap: 6px; justify-content: flex-end; }
+.dm-msg { grid-column: 1 / -1; margin: 6px 0 0; font-size: 16px; line-height: 1.35; color: #ff8d8d; overflow-wrap: anywhere; scroll-margin-bottom: 120px; }
+.dm-note { color: #ffc94d; }
+.dm-heading { margin: 14px 0 0; font-size: 18px; color: #ffc94d; }
+
 .dm-hold { display: flex; align-items: center; gap: 8px; color: #aab; white-space: nowrap; }
-.dm-hold input,
-.dm-row .dm-hold input[dir='ltr'] {
-  flex: 0 0 auto;
-  width: 4.5em;
-  padding: 12px 8px;
-  font-size: 18px;
-  text-align: center;
-  color: #f2f4f8;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
-  color-scheme: dark;
-}
-.dm-global { margin-bottom: 18px; }
-.dm-del { background: rgba(255, 80, 80, 0.15); border: 0; border-radius: 10px; padding: 12px 14px; }
+.dm-hold input { width: 4em; padding: 10px 8px; text-align: center; }
+.dm-global { margin-bottom: 18px; flex-wrap: wrap; }
+
+.dm-actions button,
+.dm-bar button,
+.dm-upload,
 .dm-add {
-  width: 100%;
-  padding: 14px;
-  font-size: 20px;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  font-size: 17px;
   font-weight: 700;
   color: #fff;
-  background: #3b5bff;
+  background: #3a3c48;
   border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.dm-actions .dm-save, .dm-bar .dm-saveall { background: #1f8a4c; }
+.dm-actions .dm-cancel, .dm-actions .dm-del { padding: 0; }
+.dm-actions .dm-del { background: rgba(255, 80, 80, 0.15); }
+.dm-actions .dm-del.asking, .dm-bar .asking { padding: 0 10px; background: #c93434; }
+.dm-actions button:disabled, .dm-add:disabled { opacity: 0.45; cursor: default; }
+
+.dm-add, .dm-bar .dm-add { padding: 0 20px; font-size: 20px; background: #3b5bff; border-radius: 12px; }
+.dm-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 0;
+  background: #1a1b22;
+}
+.dm-bar > * { flex: 1 1 auto; }
+.dm-bar .dm-add { flex-grow: 3; }
+.dm-upload { position: relative; display: flex; align-items: center; justify-content: center; }
+.dm-upload input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.dm-upload:focus-within { outline: 3px solid #8fa2ff; }
+.dm-upload.off { opacity: 0.45; }
+
+.dm-hint { font-size: 16px; color: #8b90a0; }
+.dm-hint summary { padding: 6px 0; cursor: pointer; }
+.dm-hint p { margin: 4px 0 8px; }
+.dm-report {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  font-size: 16px;
+  background: rgba(59, 91, 255, 0.15);
+  border: 1px solid rgba(120, 145, 255, 0.5);
   border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.dm-report.failed { background: rgba(255, 90, 90, 0.12); border-color: rgba(255, 90, 90, 0.5); }
+.dm-report .users-close { float: right; }
+.dm-report p { margin: 4px 0; }
+.dm-report ul { max-height: 180px; margin: 4px 0 0; padding-left: 20px; overflow-y: auto; }
+
+@container (max-width: 680px) {
+  .dm-item {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: 'title title' 'date hold' 'heb actions';
+    row-gap: 6px;
+    padding: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 14px;
+  }
+  .dm-item { scroll-margin-bottom: 120px; } /* the bar can wrap to two lines */
+  .dm-item.draft:not(.bday) { grid-template-columns: 1fr auto; grid-template-areas: 'title title' 'date hold' 'heb heb' 'actions actions'; }
+  .dm-item.draft .dm-save { flex: 1; }
+  .dm-item.bday, .dm-item.bday.draft { grid-template-areas: 'title title' 'date actions' 'heb heb'; }
+  .dm-item .dm-date, .dm-item .dm-title { width: 100%; }
+  .dm-item .dm-date { font-size: 17px; padding: 10px 6px; }
+  .dm-heb { padding: 0 6px; font-size: 15px; }
+  .dm-hold { gap: 6px; font-size: 16px; }
+  .dm-hold input { width: 3.4em; }
+  .dm-bar { padding: 8px 0; gap: 6px; }
+  .dm-bar button, .dm-bar .dm-add, .dm-upload { padding: 0 10px; font-size: 16px; }
 }

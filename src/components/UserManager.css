@@ -64,6 +64,7 @@
   color: #8b90a0;
 }
 .users-close {
+  padding: 0;
   width: 44px;
   height: 44px;
   border: 0;
@@ -187,6 +188,15 @@
   background: rgba(255, 90, 90, 0.12);
   color: #ff8d8d;
   font-size: 16px;
+}
+
+@container (max-width: 560px) {
+  .user-row { flex-wrap: wrap; gap: 8px 12px; padding: 10px 12px; }
+  .user-avatar { width: 40px; height: 40px; font-size: 16px; }
+  .user-name { font-size: 18px; overflow-wrap: anywhere; }
+  .user-email { font-size: 15px; }
+  .role-select { width: 100%; min-height: 44px; }
+  .users-legend { margin: 14px 0; padding-top: 12px; }
 }
 
 .locked-screen {

@@ -30,6 +30,8 @@ export const state = {
   roleError: seed.roleError ?? null,
   docs: (seed.docs ?? {}) as Record<string, Record<string, Doc>>,
   denied: [] as string[], // every rejected read/write, as "op collection/id"
+  /** Another client's change: window.__fake.remote('events', 'e1', {...} or null to delete). Set in firestore.ts. */
+  remote: (() => {}) as (col: string, id: string, data: Doc | null) => void,
   writes: [] as { op: string; path: string; data?: Doc }[],
 }
 export const notifyAuth = () => state.authListeners.forEach((l) => l(state.auth.currentUser))

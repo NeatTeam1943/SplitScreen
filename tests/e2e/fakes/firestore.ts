@@ -57,7 +57,14 @@ const write = async (op: string, ref: Ref, data?: Data, merge = false) => {
   if (op === 'delete') delete col[ref.id!]
   else col[ref.id!] = merge ? { ...col[ref.id!], ...data } : { ...data }
   state.writes.push({ op, path: `${ref.col}/${ref.id}`, data })
+  notify(ref)
+}
+const notify = (ref: Ref) =>
   subs.forEach((s) => s.ref.col === ref.col && (!s.ref.id || s.ref.id === ref.id) && s.next(snap(s.ref)))
+state.remote = (col, id, data) => {
+  if (data) (state.docs[col] ??= {})[id] = data
+  else delete state.docs[col]?.[id]
+  notify({ col, id })
 }
 export const setDoc = (ref: Ref, data: Data, o?: { merge?: boolean }) => write('set', ref, data, o?.merge)
 export const updateDoc = (ref: Ref, data: Data) => write('update', ref, data, true)

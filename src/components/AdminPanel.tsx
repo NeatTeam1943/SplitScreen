@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { signOut } from 'firebase/auth'
 import { auth } from '../firebase/config'
-import DataManager, { type DataTab } from './DataManager'
+import type { DataTab } from '../drafts'
+import ConfirmButton from './ConfirmButton'
+import DataManager, { type ImportReport } from './DataManager'
 import UserManager from './UserManager'
 import StreamManager from './StreamManager'
+import { useDrafts } from './useDrafts'
 import './UserManager.css'
 import './DataManager.css'
 import './AdminPanel.css'
@@ -11,9 +15,9 @@ import './AdminPanel.css'
 type Tab = DataTab | 'users' | 'stream'
 
 const TABS: { key: Tab; icon: string; label: string; sub: string }[] = [
-  { key: 'frc', icon: '🤖', label: 'FRC', sub: 'FRC countdown dates — changes appear on the screens immediately' },
-  { key: 'ftc', icon: '⚙️', label: 'FTC', sub: 'FTC countdown dates — changes appear on the screens immediately' },
-  { key: 'birthdays', icon: '🎂', label: 'Birthdays', sub: 'Team birthdays — changes appear on the screens immediately' },
+  { key: 'frc', icon: '🤖', label: 'FRC', sub: 'FRC countdown dates — changes reach the screens after you press Save' },
+  { key: 'ftc', icon: '⚙️', label: 'FTC', sub: 'FTC countdown dates — changes reach the screens after you press Save' },
+  { key: 'birthdays', icon: '🎂', label: 'Birthdays', sub: 'Team birthdays — changes reach the screens after you press Save' },
   { key: 'stream', icon: '📺', label: 'Stream', sub: 'Choose what the stream screen shows — changes appear immediately' },
   { key: 'users', icon: '👥', label: 'Users', sub: 'Choose what each person can see' },
 ]
@@ -22,6 +26,9 @@ const TABS: { key: Tab; icon: string; label: string; sub: string }[] = [
 function AdminPanel() {
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<Tab>('frc')
+  // Held here because this component stays mounted when the tab changes or the panel closes.
+  const drafts = useDrafts()
+  const [report, setReport] = useState<ImportReport | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -31,47 +38,79 @@ function AdminPanel() {
   }, [open])
 
   const current = TABS.find((t) => t.key === tab)!
+  const unconfirmed = drafts.drafts.length
 
   return (
     <>
-      <button className="users-btn admin-btn" onClick={() => setOpen(true)} title="Admin panel" aria-label="Admin panel">
-        ⚙️
+      <button className="tb-btn" onClick={() => setOpen(true)} title="Admin panel" aria-label="Admin panel">
+        ⚙️ Admin
       </button>
-      {open && (
-        <div className="users-overlay" onClick={() => setOpen(false)}>
-          <div className="users-modal admin-modal" onClick={(e) => e.stopPropagation()}>
-            <aside className="admin-side">
-              <h2>Admin</h2>
-              <nav>
-                {TABS.map((t) => (
-                  <button key={t.key} className={t.key === tab ? 'active' : ''} onClick={() => setTab(t.key)}>
-                    <span className="admin-ico">{t.icon}</span>
-                    {t.label}
+      {open &&
+        createPortal(
+          <div className="users-overlay admin-overlay" onClick={() => setOpen(false)}>
+            <div className="users-modal admin-modal" role="dialog" aria-modal="true" aria-label="Admin" onClick={(e) => e.stopPropagation()}>
+              <aside className="admin-side">
+                <h2>Admin</h2>
+                <nav>
+                  {TABS.map((t) => {
+                    const n = drafts.drafts.filter((d) => d.tab === t.key).length
+                    return (
+                      <button
+                        key={t.key}
+                        className={t.key === tab ? 'active' : ''}
+                        aria-current={t.key === tab ? 'page' : undefined}
+                        onClick={() => setTab(t.key)}
+                      >
+                        <span className="admin-ico" aria-hidden="true">
+                          {t.icon}
+                        </span>
+                        {t.label}
+                        {n > 0 && (
+                          <span className="admin-count" title={`${n} unconfirmed`}>
+                            {n}
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </nav>
+                <ConfirmButton
+                  className="admin-signout"
+                  ask={`Lose ${unconfirmed} unsaved?`}
+                  skip={!unconfirmed}
+                  onConfirm={() => signOut(auth)}
+                >
+                  <span className="admin-ico" aria-hidden="true">
+                    ⏻
+                  </span>
+                  Sign out
+                </ConfirmButton>
+              </aside>
+              <section className="admin-main">
+                <div className="users-header">
+                  <div>
+                    <h2>{current.label}</h2>
+                    <p className="users-sub">{current.sub}</p>
+                  </div>
+                  <button className="users-close" onClick={() => setOpen(false)} aria-label="Close">
+                    ✕
                   </button>
-                ))}
-              </nav>
-              <button className="admin-signout" onClick={() => signOut(auth)}>
-                <span className="admin-ico">⏻</span>
-                Sign out
-              </button>
-            </aside>
-            <section className="admin-main">
-              <div className="users-header">
-                <div>
-                  <h2>{current.label}</h2>
-                  <p className="users-sub">{current.sub}</p>
                 </div>
-                <button className="users-close" onClick={() => setOpen(false)} aria-label="Close">
-                  ✕
-                </button>
-              </div>
-              <div className="admin-body">
-                {tab === 'users' ? <UserManager /> : tab === 'stream' ? <StreamManager /> : <DataManager tab={tab} />}
-              </div>
-            </section>
-          </div>
-        </div>
-      )}
+                {/* key: every tab starts scrolled to its top */}
+                <div className="admin-body" key={tab}>
+                  {tab === 'users' ? (
+                    <UserManager />
+                  ) : tab === 'stream' ? (
+                    <StreamManager />
+                  ) : (
+                    <DataManager tab={tab} drafts={drafts} report={report} setReport={setReport} />
+                  )}
+                </div>
+              </section>
+            </div>
+          </div>,
+          document.body,
+        )}
     </>
   )
 }
