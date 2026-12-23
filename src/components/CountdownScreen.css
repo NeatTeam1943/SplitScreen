@@ -5,11 +5,11 @@
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  padding: 2.5cqmin 3cqmin;
+  padding: 2.2cqmin 2.8cqmin;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2cqmin;
+  gap: 1.8cqmin;
   text-align: center;
   color: #fff;
   font-family: system-ui, 'Segoe UI', Arial, sans-serif;
@@ -23,15 +23,20 @@
 
 /* Label pill */
 .cd-label {
-  font-size: 4.6cqmin;
+  font-size: 4.4cqmin;
+  line-height: 1.1;
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  padding: 0.9cqmin 3.2cqmin;
+  padding: 0.7cqmin 3cqmin;
   border-radius: 999px;
   background: var(--panel);
   border: 2px solid rgba(255, 255, 255, 0.28);
   white-space: nowrap;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .cd-icon { margin-right: 0.4em; }
 
@@ -40,22 +45,25 @@
   margin: auto 0;
   width: fit-content;
   max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
   box-sizing: border-box;
   background: var(--panel);
   border: 2px solid rgba(255, 255, 255, 0.22);
   border-radius: 3.5cqmin;
-  padding: 2cqmin 3.5cqmin;
+  padding: 1.6cqmin 3.2cqmin;
   box-shadow: 0 0.8cqmin 2.4cqmin rgba(0, 0, 0, 0.35);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1.2cqmin;
+  gap: 0.8cqmin;
+  overflow: hidden;
 }
 .cd-title {
-  font-size: 11cqmin;
+  font-size: 10cqmin;
   font-weight: 900;
-  line-height: 1.08;
+  line-height: 1.06;
   max-width: 100%;
   overflow-wrap: anywhere;
   display: -webkit-box;
@@ -65,25 +73,39 @@
   text-shadow: 0 0.4cqmin 1.2cqmin rgba(0, 0, 0, 0.45);
 }
 .cd-date {
-  font-size: 5.2cqmin;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: 0.35em;
+  row-gap: 0.1em;
+  max-width: 100%;
+  font-size: 4.8cqmin;
   font-weight: 800;
+  line-height: 1.15;
   color: #f8fafc;
   letter-spacing: 0.02em;
-  white-space: nowrap;
 }
+.cd-date-part { white-space: nowrap; }
 
 /* Clock panel */
 .cd-clock {
   background: var(--panel);
   border: 2px solid rgba(255, 255, 255, 0.28);
   border-radius: 4cqmin;
-  padding: 2cqmin 5cqmin;
+  padding: 1.6cqmin 4.2cqmin;
   box-shadow: 0 1cqmin 3cqmin rgba(0, 0, 0, 0.4);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.8cqmin;
+  justify-content: center;
+  gap: 0.6cqmin;
   flex: 0 0 auto;
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 .cd-days {
   color: var(--accent);
@@ -91,17 +113,26 @@
   line-height: 1;
   display: flex;
   align-items: baseline;
-  gap: 1.5cqmin;
+  gap: 1.4cqmin;
 }
-.cd-days-num { font-size: 20cqmin; font-variant-numeric: tabular-nums; }
-.cd-ended { font-size: 13cqmin; text-align: center; }
-.cd-days-unit { font-size: 6.5cqmin; text-transform: uppercase; letter-spacing: 0.06em; }
+.cd-days-num { font-size: 18cqmin; font-variant-numeric: tabular-nums; line-height: 0.98; }
+.cd-days-unit { font-size: 6cqmin; text-transform: uppercase; letter-spacing: 0.06em; }
+.cd-ended {
+  color: var(--accent);
+  font-size: 9cqmin;
+  font-weight: 900;
+  line-height: 1.12;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  max-width: 100%;
+}
 .cd-hms {
-  font-size: 10cqmin;
+  font-size: 9cqmin;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   font-family: 'Consolas', 'Courier New', monospace;
-  line-height: 1.1;
+  line-height: 1.08;
   letter-spacing: 0.04em;
 }
 
@@ -111,21 +142,27 @@
   margin: 0;
   padding: 0;
   width: 100%;
+  max-width: 100%;
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 1cqmin;
-  font-size: 4.8cqmin;
+  gap: 0.8cqmin;
+  font-size: 4.1cqmin;
 }
 .cd-list li {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 2cqmin;
-  padding: 1cqmin 2.5cqmin;
-  border-radius: 1.8cqmin;
+  gap: 1.6cqmin;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0.6cqmin 2cqmin;
+  line-height: 1.15;
+  border-radius: 1.6cqmin;
   background: var(--panel);
   border: 1px solid rgba(255, 255, 255, 0.2);
+  overflow: hidden;
 }
 .cd-li-title {
   flex: 1 1 0;
@@ -141,7 +178,7 @@
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 1.5cqmin;
+  gap: 1.4cqmin;
   font-weight: 700;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -150,7 +187,8 @@
   background: rgba(255, 255, 255, 0.18);
   color: var(--accent);
   font-weight: 900;
-  padding: 0.2em 0.65em;
+  line-height: 1.15;
+  padding: 0.12em 0.55em;
   border-radius: 999px;
 }
 
@@ -177,22 +215,58 @@
   box-shadow: 0 0.8cqmin 2.4cqmin rgba(0, 0, 0, 0.35);
 }
 
-/* Wide containers: title and clock side by side so the width is used. */
+/* Compact vertical scale for narrow/square quadrants (e.g. 1280x1024, 1000x900) with list rows */
+.cd:has(.cd-list) {
+  padding: 1.7cqmin 2.5cqmin;
+  gap: 1.2cqmin;
+}
+.cd:has(.cd-list) .cd-label {
+  font-size: 4cqmin;
+  padding: 0.5cqmin 2.4cqmin;
+}
+.cd:has(.cd-list) .cd-head {
+  padding: 1.1cqmin 2.6cqmin;
+  gap: 0.5cqmin;
+}
+.cd:has(.cd-list) .cd-title { font-size: 8.2cqmin; line-height: 1.05; }
+.cd:has(.cd-list) .cd-date { font-size: 4cqmin; }
+.cd:has(.cd-list) .cd-clock {
+  padding: 1.1cqmin 3.2cqmin;
+  gap: 0.3cqmin;
+}
+.cd:has(.cd-list) .cd-days-num { font-size: 14.5cqmin; line-height: 0.98; }
+.cd:has(.cd-list) .cd-days-unit { font-size: 4.8cqmin; }
+.cd:has(.cd-list) .cd-hms { font-size: 7.4cqmin; }
+.cd:has(.cd-list) .cd-ended { font-size: 7.4cqmin; }
+.cd:has(.cd-list) .cd-list { font-size: 4.1cqmin; gap: 0.7cqmin; }
+.cd:has(.cd-list) .cd-list li { padding: 0.55cqmin 2cqmin; }
+
+/* Wide containers (e.g. 1920x1080, 1366x768): title and clock side by side. */
 @container (min-aspect-ratio: 13/10) {
   .cd {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    column-gap: 2.5cqw;
-    row-gap: 1.8cqh;
-    padding: 2.5cqh 2.5cqw;
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 2cqw;
+    row-gap: 1.5cqh;
+    padding: 2cqh 2cqw;
     align-items: center;
   }
+  .cd:has(.cd-clock-ended) {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  .cd-birthday {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .cd-birthday:has(.cd-clock-ended) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  }
+
   .cd-label {
     grid-column: 1 / -1;
     justify-self: center;
-    font-size: min(6.2cqh, 3.4cqw);
-    padding: 1cqh 3cqw;
+    font-size: min(5.8cqh, 3.2cqw);
+    padding: 0.8cqh 2.8cqw;
   }
   .cd-head {
     grid-column: 1;
@@ -201,25 +275,33 @@
     justify-self: start;
     align-items: flex-start;
     text-align: start;
-    padding: 2.2cqh 2.2cqw;
+    padding: 1.8cqh 2cqw;
     border-radius: 3.5cqh;
+    gap: 1cqh;
   }
-  .cd-title { font-size: min(19cqh, 8.5cqw); -webkit-line-clamp: 3; }
-  .cd-date { font-size: min(7.8cqh, 3.5cqw); }
+  .cd-title { font-size: min(16cqh, 7.5cqw); -webkit-line-clamp: 3; }
+  .cd-date { font-size: min(5.8cqh, 2.8cqw); justify-content: flex-start; }
   .cd-clock {
     grid-column: 2;
     grid-row: 2;
-    padding: 2.5cqh 2.8cqw;
+    padding: 2cqh 2.2cqw;
     border-radius: 4cqh;
+    gap: 0.6cqh;
+    justify-self: end;
+  }
+  .cd-clock-ended {
+    width: fit-content;
+    justify-self: center;
   }
 
   /* Birthdays (Hebrew): clock on the left, name + date on the right */
-  .cd-birthday {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
   .cd-birthday .cd-clock {
     grid-column: 1;
     grid-row: 2;
+    justify-self: start;
+  }
+  .cd-birthday .cd-clock-ended {
+    justify-self: center;
   }
   .cd-birthday .cd-head {
     grid-column: 2;
@@ -228,13 +310,16 @@
     align-items: flex-end;
     text-align: right;
   }
+  .cd-birthday .cd-date {
+    justify-content: flex-end;
+  }
 
-  .cd-days-num { font-size: min(35cqh, 15cqw); }
-  .cd-ended { font-size: min(19cqh, 7.5cqw); }
-  .cd-days-unit { font-size: min(11.5cqh, 4.8cqw); }
-  .cd-hms { font-size: min(18cqh, 7.6cqw); }
-  .cd-list { grid-column: 1 / -1; grid-row: 3; font-size: min(7cqh, 3.5cqw); gap: 1cqh; }
-  .cd-list li { padding: 1cqh 2cqw; }
+  .cd-days-num { font-size: min(28cqh, 12cqw); line-height: 0.98; }
+  .cd-days-unit { font-size: min(9cqh, 3.8cqw); }
+  .cd-ended { font-size: min(10.5cqh, 4.4cqw); }
+  .cd-hms { font-size: min(14cqh, 6.2cqw); }
+  .cd-list { grid-column: 1 / -1; grid-row: 3; font-size: min(5.4cqh, 2.9cqw); gap: 0.8cqh; }
+  .cd-list li { padding: 0.7cqh 1.8cqw; border-radius: 1.8cqh; gap: 1.6cqw; }
   .cd-empty {
     grid-column: 1 / -1;
     grid-row: 2;
@@ -248,26 +333,28 @@
 
   /* Compact vertical scale when upcoming rows exist so nothing overlaps */
   .cd:has(.cd-list) {
-    padding: 1.8cqh 2.5cqw;
-    row-gap: 1.2cqh;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    padding: 1.5cqh 2cqw;
+    row-gap: 1cqh;
   }
   .cd:has(.cd-list) .cd-label {
-    font-size: min(5cqh, 2.8cqw);
-    padding: 0.7cqh 2.4cqw;
+    font-size: min(4.6cqh, 2.5cqw);
+    padding: 0.6cqh 2.2cqw;
   }
   .cd:has(.cd-list) .cd-head {
-    width: 100%;
-    padding: 2cqh 2.5cqw;
+    padding: 1.5cqh 2cqw;
+    gap: 0.8cqh;
   }
-  .cd:has(.cd-list) .cd-title { font-size: min(18cqh, 8.5cqw); }
-  .cd:has(.cd-list) .cd-date { font-size: min(7.5cqh, 3.5cqw); }
+  .cd:has(.cd-list) .cd-title { font-size: min(12.5cqh, 6cqw); -webkit-line-clamp: 3; }
+  .cd:has(.cd-list) .cd-date { font-size: min(5.4cqh, 2.7cqw); }
   .cd:has(.cd-list) .cd-clock {
-    padding: 1.5cqh 2.4cqw;
+    padding: 1.4cqh 2cqw;
     gap: 0.4cqh;
   }
-  .cd:has(.cd-list) .cd-days-num { font-size: min(23cqh, 11cqw); }
-  .cd:has(.cd-list) .cd-days-unit { font-size: min(8.5cqh, 3.8cqw); }
-  .cd:has(.cd-list) .cd-hms { font-size: min(12.5cqh, 5.8cqw); }
-  .cd:has(.cd-list) .cd-list { font-size: min(5.4cqh, 2.9cqw); gap: 0.7cqh; }
-  .cd:has(.cd-list) .cd-list li { padding: 0.7cqh 1.8cqw; }
+  .cd:has(.cd-list) .cd-days-num { font-size: min(21cqh, 9.5cqw); }
+  .cd:has(.cd-list) .cd-days-unit { font-size: min(7.2cqh, 3.3cqw); }
+  .cd:has(.cd-list) .cd-hms { font-size: min(11.5cqh, 5.2cqw); }
+  .cd:has(.cd-list) .cd-ended { font-size: min(8.5cqh, 3.8cqw); }
+  .cd:has(.cd-list) .cd-list { font-size: min(4.8cqh, 2.5cqw); gap: 0.7cqh; }
+  .cd:has(.cd-list) .cd-list li { padding: 0.55cqh 1.8cqw; }
 }

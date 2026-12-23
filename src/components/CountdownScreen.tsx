@@ -11,19 +11,33 @@ interface Props {
   logo?: string // background pattern image in /public
 }
 
-const fmtDate = (d: Date, showTime = false) => {
-  const datePart = d.toLocaleDateString('en-GB', {
+const fmtDate = (d: Date) =>
+  d.toLocaleDateString('en-GB', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
     year: 'numeric',
   })
-  if (!showTime) return datePart
-  const timePart = d.toLocaleTimeString('en-GB', {
+
+const fmtTime = (d: Date) =>
+  d.toLocaleTimeString('en-GB', {
     hour: '2-digit',
     minute: '2-digit',
   })
-  return `${datePart} · ${timePart}`
+
+// Compare local calendar dates via UTC midnight so DST transitions cannot shift day counts.
+const calendarDayDiff = (target: Date, now: Date) => {
+  const targetDay = Date.UTC(target.getFullYear(), target.getMonth(), target.getDate())
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  return Math.round((targetDay - today) / 86400000)
+}
+
+const formatListBadge = (target: Date, now: Date, theme: Props['theme']) => {
+  const isPast = target.getTime() <= now.getTime()
+  const dayDiff = calendarDayDiff(target, now)
+  if (dayDiff < 0 || (isPast && theme !== 'birthday')) return 'Ended'
+  if (dayDiff === 0) return 'Today'
+  return `${dayDiff}d`
 }
 
 function CountdownScreen({ theme, label, icon, items, emptyText, logo }: Props) {
@@ -46,14 +60,17 @@ function CountdownScreen({ theme, label, icon, items, emptyText, logo }: Props) 
         <>
           <div className="cd-head">
             <div className="cd-title" dir="auto">{next.title}</div>
-            <div className="cd-date">{fmtDate(next.target, theme !== 'birthday')}</div>
+            <div className="cd-date">
+              <span className="cd-date-part">{fmtDate(next.target)}</span>
+              {theme !== 'birthday' && (
+                <span className="cd-date-part">{'· '}{fmtTime(next.target)}</span>
+              )}
+            </div>
           </div>
           {ended ? (
-            <div className="cd-clock">
-              <div className="cd-days">
-                <span className="cd-days-num cd-ended">
-                  {theme === 'birthday' ? 'Happy Birthday! 🎂' : 'Timer ended'}
-                </span>
+            <div className="cd-clock cd-clock-ended">
+              <div className="cd-ended">
+                {theme === 'birthday' ? 'Happy Birthday! 🎂' : 'Timer ended'}
               </div>
             </div>
           ) : (
@@ -67,18 +84,15 @@ function CountdownScreen({ theme, label, icon, items, emptyText, logo }: Props) 
           )}
           {rest.length > 0 && (
             <ul className="cd-list">
-              {rest.slice(0, 3).map((r) => {
-                const daysLeft = splitDiff(r.target.getTime() - now.getTime()).days
-                return (
-                  <li key={r.id}>
-                    <span className="cd-li-title" dir="auto">{r.title}</span>
-                    <span className="cd-li-when">
-                      <span>{fmtDate(r.target)}</span>
-                      <span className="cd-li-days">{daysLeft === 0 ? 'Today' : `${daysLeft}d`}</span>
-                    </span>
-                  </li>
-                )
-              })}
+              {rest.slice(0, 3).map((r) => (
+                <li key={r.id}>
+                  <span className="cd-li-title" dir="auto">{r.title}</span>
+                  <span className="cd-li-when">
+                    <span>{fmtDate(r.target)}</span>
+                    <span className="cd-li-days">{formatListBadge(r.target, now, theme)}</span>
+                  </span>
+                </li>
+              ))}
             </ul>
           )}
         </>
