@@ -357,4 +357,5 @@
   .cd:has(.cd-list) .cd-ended { font-size: min(8.5cqh, 3.8cqw); }
   .cd:has(.cd-list) .cd-list { font-size: min(4.8cqh, 2.5cqw); gap: 0.7cqh; }
   .cd:has(.cd-list) .cd-list li { padding: 0.55cqh 1.8cqw; }
+  .cd:has(.cd-clock-ended) .cd-title { font-size: min(13cqh, 5.4cqw); }
 }
