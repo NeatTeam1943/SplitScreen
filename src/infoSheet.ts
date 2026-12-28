@@ -50,15 +50,23 @@ export interface InfoState {
   headers?: string[]
 }
 
-/** The sheet of this content, refreshed every few minutes. Mount only for approved people. */
+/** Reads a sheet once, e.g. to check a new link before it is saved. */
+export function readOnce(url: string, kind: InfoKind) {
+  return load(url, kind, AbortSignal.timeout(TIMEOUT_MS))
+}
+
+/** The sheet of this content, refreshed every few minutes and whenever a mentor asks for it. Mount only for approved people. */
 export function useInfoSheet(kind: InfoKind): InfoState {
   const { rows, error, loading } = useCollection<InfoDoc>('infoBoard')
+  const settings = useCollection<{ id: string; at?: unknown }>('settings')
+  // Changes when a mentor presses "Update all screens now" on any computer (settings/infoRefresh).
+  const asked = settings.rows.find((r) => r.id === 'infoRefresh')?.at
   const found = findLink(rows, kind)
   const url = 'link' in found ? csvUrl(found.link, kind) : null
   const [state, setState] = useState<(InfoState & { url: string }) | null>(null)
 
   useEffect(() => {
-    if (!url) return
+    if (!url || settings.loading) return // or the sheet would be read twice at the start
     let alive = true
     let timer: number
     let abort: AbortController
@@ -78,7 +86,7 @@ export function useInfoSheet(kind: InfoKind): InfoState {
       abort.abort()
       clearTimeout(timer)
     }
-  }, [url, kind])
+  }, [url, kind, asked, settings.loading])
 
   if (error) return { sheet: null, error: 'db' }
   if (loading) return { sheet: null, error: null }

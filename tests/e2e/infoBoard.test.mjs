@@ -865,3 +865,101 @@ test('infoBoard refused (rules not published yet): the display recovers by itsel
   await right(page).getByText('אלפא + בטא').waitFor()
   await page.close()
 })
+
+const adminTab = async (page, kind) => {
+  await page.getByRole('button', { name: 'Admin panel' }).click()
+  await page.getByRole('button', { name: 'InfoBoard' }).click()
+  if (kind === 'duty') await page.getByRole('button', { name: '🧹 תורנים' }).click()
+  await page.getByText('The sheet can be read').waitFor()
+}
+
+test('another computer asks for an update: an open screen reads both sheets again at once, and once each', async () => {
+  let duty = DUTY
+  const page = await open({ user: MEMBER, docs: infoDocs({ birthdays: 'food', stream: 'duty' }) }, (r) => csv(r.request().url().includes(ID.duty) ? duty : FOOD)(r))
+  await right(page).locator('.info-today').getByText('אלפא + בטא').waitFor()
+  await left(page).getByText('אלפא ראשון').waitFor()
+  await page.waitForTimeout(300)
+  page.requested.length = 0
+  duty = DUTY.replace('אלפא', 'חדש')
+  await page.evaluate(() => window.__fake.remote('settings', 'infoRefresh', { at: 1 }))
+  await right(page).locator('.info-today').getByText('חדש + בטא').waitFor()
+  await page.waitForTimeout(300)
+  assert.deepEqual([ID.duty, ID.food].map((id) => page.requested.filter((u) => u.includes(id)).length), [1, 1])
+  assert.deepEqual(page.errors, [])
+  await page.close()
+})
+
+test('admin: "Update all screens now" sends the request, and says so when there is no connection', async () => {
+  const page = await open({ user: MENTOR, docs: infoDocs({ stream: 'duty' }) })
+  await adminTab(page)
+  const press = () => page.getByRole('button', { name: /Update all screens now/ }).click()
+  const at = () => page.evaluate(() => window.__fake.docs.settings.infoRefresh?.at)
+  await press()
+  await page.getByText(/^Sent\./).waitFor()
+  assert.equal(typeof (await at()), 'number')
+  await page.evaluate(() => { window.__fake.offline = true; delete window.__fake.docs.settings.infoRefresh })
+  await press()
+  await page.getByText('Not sent: there is no connection.').waitFor()
+  assert.equal(await at(), undefined)
+  await page.close()
+})
+
+for (const viewport of [{ width: 1280, height: 720 }, { width: 360, height: 640 }])
+  test(`admin at ${viewport.width}px: a new sheet link is saved only when it can be read, and reaches the display`, async () => {
+    const next = 'SYNTHETIC-next-0000000000'
+    const page = await open({ user: MENTOR, docs: infoDocs({ stream: 'duty' }) }, (r) => {
+      const url = r.request().url()
+      return url.includes(next) ? csv(DUTY.replace('אלפא', 'חדש'))(r) : sheets(r)
+    }, viewport)
+    await adminTab(page, 'duty')
+    const saved = () => page.evaluate(() => window.__fake.docs.infoBoard)
+    const before = await saved()
+    const input = page.getByLabel('New sheet link for תורנים')
+    const save = page.getByRole('button', { name: 'Save link' })
+    for (const [text, says] of [['https://evil.example/x', /Not saved.*not a normal Google Sheets link/], [link('food'), /Not saved; the previous link stays.*headers/]]) {
+      await input.fill(text)
+      await save.click()
+      await page.getByText(says).waitFor()
+      assert.deepEqual(await saved(), before)
+    }
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/link-${viewport.width}.png` })
+    await input.fill(`  https://docs.google.com/spreadsheets/d/${next}/edit#gid=5 `)
+    await save.click()
+    await page.getByText(/^Saved\./).waitFor()
+    assert.deepEqual(await saved(), { ...before, a: { infoName: 'תורנים', sheetLink: `https://docs.google.com/spreadsheets/d/${next}/edit#gid=5` } })
+    await right(page).locator('.info-today').getByText('חדש + בטא').waitFor()
+    assert.equal(await input.inputValue(), '')
+    assert.equal((await page.content()).includes('SYNTHETIC'), false)
+    assert.equal(await page.locator('.admin-main, .users-modal').evaluateAll((els) => els.some((e) => e.scrollWidth > e.clientWidth + 1)), false)
+    assert.deepEqual(page.errors, [])
+    await page.close()
+  })
+
+test('admin: the first link creates the document; with two documents nothing is overwritten', async () => {
+  for (const [infoBoard, says, count] of [[{}, /^Saved\./, 1], [{ a: { infoName: 'food', sheetLink: '' }, b: { infoName: 'food', sheetLink: '' } }, /Not saved.*More than one/, 2]]) {
+    const page = await open({ user: MENTOR, docs: infoDocs(undefined, { infoBoard }) })
+    await page.getByRole('button', { name: 'Admin panel' }).click()
+    await page.getByRole('button', { name: 'InfoBoard' }).click()
+    await page.getByLabel('New sheet link for Food').fill(link('food'))
+    await page.getByRole('button', { name: 'Save link' }).click()
+    await page.getByText(says).waitFor()
+    const after = await page.evaluate(() => window.__fake.docs.infoBoard)
+    assert.equal(Object.keys(after).length, count)
+    if (count === 1) assert.deepEqual(after, { food: { infoName: 'food', sheetLink: link('food') } })
+    else assert.deepEqual(after, infoBoard)
+    await page.close()
+  }
+})
+
+test('Hebrew is Arial everywhere, and never heavier than Arial Bold', async () => {
+  const page = await open({ user: MENTOR, docs: infoDocs({ birthdays: 'food' }, { events: { e: { board: 'frc', title: 'תחרות אזורית', date: '2027-01-10T08:00:00Z' }, f: { board: 'frc', title: 'עוד אחת', date: '2027-01-20T08:00:00Z' } } }) })
+  await left(page).getByText('אלפא ראשון').waitFor()
+  await page.getByRole('button', { name: 'Admin panel' }).click()
+  await page.getByRole('button', { name: 'InfoBoard' }).click()
+  const found = await page.evaluate(() => [...document.querySelectorAll('body *')]
+    .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && /[\u0590-\u05ff]/.test(n.data)) || e.matches('input'))
+    .map((e) => { const s = getComputedStyle(e); return [e.className, s.fontFamily, Number(s.fontWeight)] }))
+  assert.ok(found.length > 8)
+  assert.deepEqual(found.filter(([, family, weight]) => !/^Arial\b/.test(family) || weight > 700), [])
+  await page.close()
+})

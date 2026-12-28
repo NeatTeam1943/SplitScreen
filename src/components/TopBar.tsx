@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useFullscreen } from '../fullscreen'
-import { useInstall } from '../install'
 import { canManageUsers, ROLE_LABELS, useSession } from '../roles'
 import AdminPanel from './AdminPanel'
 import ConfirmButton from './ConfirmButton'
@@ -19,7 +18,6 @@ function useAfter(ms: number) {
 function TopBar() {
   const { status, user, role, roleError, signInError, busy, signIn, signOut, clearSignInError } = useSession()
   const fullscreen = useFullscreen()
-  const install = useInstall()
   const slow = useAfter(4000)
   const [unsaved, setUnsaved] = useState(0)
   const [dismissed, setDismissed] = useState<string | null>(null)
@@ -44,11 +42,6 @@ function TopBar() {
           )}
         </div>
         <div className="tb-tools">
-          {install && (
-            <button className="tb-btn" onClick={install} aria-label="Install app" title="Install as an app on this device">
-              ⤓<span className="tb-wide"> Install app</span>
-            </button>
-          )}
           {fullscreen.state !== 'unavailable' && (
             <button
               className={`tb-btn ${fullscreen.refused && fullscreen.state === 'off' ? 'tb-attention' : ''}`}

@@ -50,7 +50,7 @@
       // Links to the food and duty sheets. A link opens the whole sheet, so approved people only.
       match /infoBoard/{id} {
         allow read: if isTeam();
-        allow write: if false; // managed in the Firebase console
+        allow create, update: if isMentor(); // the link is changed from the InfoBoard tab in the admin panel
       }
       match /timers/{id} {
         allow read: if signedIn();

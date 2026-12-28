@@ -8,7 +8,7 @@ A 4-way split screen display application featuring team timers, birthday trackin
 - **Top right:** FRC countdown (NeatTeam 1943)
 - **Bottom left:** next birthdays
 - **Bottom right:** YouTube/Twitch live stream
-- **Top bar:** sign in / switch user / sign out, full screen, install, and the admin panel for mentors
+- **Top bar:** sign in / switch user / sign out, full screen, and the admin panel for mentors
 
 ### Who sees what
 
@@ -93,7 +93,7 @@ Mentors edit all of this in the admin panel; the structure is listed for referen
 3. Go to Firestore Database
 4. Create the database in production mode and publish `firestore.rules` (see [Hosting & login](#hosting--login)); never use test mode, it makes birthdays and users public
 
-#### Collection: `infoBoard` (approved people only, edited in the Firebase console)
+#### Collection: `infoBoard` (approved people only)
 - One document per content; `infoName` is `food` or `תורנים`
   ```json
   { "infoName": "food", "sheetLink": "https://docs.google.com/spreadsheets/d/SHEET_ID/edit?gid=0#gid=0" }
@@ -101,6 +101,8 @@ Mentors edit all of this in the admin panel; the structure is listed for referen
 
 A mentor chooses in the admin panel, under InfoBoard, whether each one replaces the Birthdays or the Stream quadrant (stored in `settings/infoBoard`). That is possible once its sheet can be read; “Not shown” always works.
 
+- **New link**: a mentor pastes it in the InfoBoard tab, under Sheet. It is saved only if that sheet can be read, and reaches all open screens at once. The tab never shows the current link. This needs the current `firestore.rules` to be published.
+- **Update all screens now** (InfoBoard tab) makes every open screen read both sheets again right away (`settings/infoRefresh`), for example after changing the duty list.
 - The page has no server and no Google permissions, so it can only read a sheet that anyone with the link may view. A Restricted sheet shows an error, also to approved people: approval in this app gives no access to a sheet. Every approved person's browser receives the link, and its developer console shows it if a request fails.
 - **תורנים**: columns A:D with the headers תאריך, תורנים, בוצע, מחליפים. Shows today and the days left until Saturday; join names with `+`.
 - **food**: columns A:I, headers in row 4: one תאריך, two pairs of שם פרטי with שם משפחה beside it, and one מה מביאים (accepted variants are listed in `src/infoBoard.ts`). Other and hidden columns are ignored, and nothing to the right of I is requested. Shows today and the days left until Saturday. If the headers don't match exactly nothing is shown, and the InfoBoard tab lists the ones found.
@@ -116,7 +118,7 @@ A mentor chooses in the admin panel, under InfoBoard, whether each one replaces 
 ### Full screen and installing
 
 - The page tries to go full screen when it opens. Browsers normally only allow that after a tap, so it then offers a **Tap for full screen** button. iPhone Safari has no full screen for pages; there, use Share → Add to Home Screen.
-- **Install app** appears in the top bar in Chrome and Edge once the browser offers it (also in the address bar). In Safari on a Mac use File → Add to Dock. The app always loads from the network; it does not work offline.
+- To install the app, use the install icon in the address bar (Chrome and Edge); there is no button on the screen. In Safari on a Mac use File → Add to Dock. The app always loads from the network; it does not work offline.
 
 Currently, two official plugins are available:
 

@@ -82,13 +82,13 @@ const READERS: Record<string, Who[]> = {
   settings: ['member', 'mentor'],
   infoBoard: ['member', 'mentor'],
 }
-const READ_ONLY = ['timers', 'infoBoard']
+const WRITES: Record<string, Op[]> = { timers: [], infoBoard: ['create', 'update'] } // the others: everything
 for (const [col, readers] of Object.entries(READERS))
-  test(`${col}: readable by exactly ${readers.map((r) => r ?? 'the public').join(', ')}; written by ${READ_ONLY.includes(col) ? 'nobody' : 'mentors only'}`, () => {
+  test(`${col}: readable by exactly ${readers.map((r) => r ?? 'the public').join(', ')}; mentors may ${(WRITES[col] ?? ['write']).join(' and ') || 'not write'}`, () => {
     for (const who of [null, 'nobody', 'member', 'mentor']) {
       for (const op of ['get', 'list'] as const) assert.equal(can(who, op, `${col}/x`), readers.includes(who), `${who} ${op}`)
       for (const op of ['create', 'update', 'delete'] as const)
-        assert.equal(can(who, op, `${col}/x`, { a: 1 }), who === 'mentor' && !READ_ONLY.includes(col), `${who} ${op}`)
+        assert.equal(can(who, op, `${col}/x`, { a: 1 }), who === 'mentor' && (WRITES[col]?.includes(op) ?? true), `${who} ${op}`)
     }
   })
 
