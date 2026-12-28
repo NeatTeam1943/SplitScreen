@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { doc, runTransaction } from 'firebase/firestore'
 import { useCollection, useNow } from '../data'
 import { db } from '../firebase/config'
-import { place, readPlacement, thisWeek, todayInIsrael, type InfoError, type InfoKind, type Place } from '../infoBoard'
-import { useInfoSheet, type InfoState } from '../infoSheet'
+import { csvUrl, linkTarget, place, readPlacement, thisWeek, todayInIsrael, type InfoDoc, type InfoError, type InfoKind, type Place } from '../infoBoard'
+import { readOnce, useInfoSheet, type InfoState } from '../infoSheet'
 import './UserManager.css'
 import './DataManager.css'
 
@@ -20,9 +20,9 @@ const nameOf = (k: InfoKind) => (k === 'food' ? 'Food' : 'תורנים')
 
 const ERRORS: Record<InfoError, string> = {
   db: 'The infoBoard collection could not be read. The current firestore.rules may not be published yet.',
-  'no-doc': 'No infoBoard document has this infoName (food, or תורנים).',
+  'no-doc': 'No infoBoard document has this infoName (food, or תורנים). Paste its link below.',
   'many-docs': 'More than one infoBoard document has this infoName. Keep one.',
-  'no-link': 'The infoBoard document has no sheetLink.',
+  'no-link': 'The infoBoard document has no sheetLink. Paste one below.',
   'bad-link': 'The sheetLink is not a normal Google Sheets link (docs.google.com/spreadsheets/d/…).',
   offline: 'Google Sheets cannot be reached. It is tried again every minute.',
   denied:
@@ -60,7 +60,100 @@ function Check({ sheet, error, headers }: InfoState) {
   )
 }
 
-// Mentor-only: which quadrant shows the food or the duty sheet instead of its normal view.
+const saveFailure = (e: unknown) => {
+  const code = (e as { code?: string }).code
+  if (code === 'unavailable') return 'Not saved: there is no connection.'
+  if (code === 'permission-denied') return 'Not saved: Firebase refused it. The current firestore.rules may not be published yet.'
+  return `Not saved: ${e instanceof Error ? e.message : 'unknown error'}`
+}
+
+// The form is at the bottom of the panel, so its answer could be out of sight.
+const reveal = (e: HTMLElement | null) => e?.scrollIntoView({ block: 'nearest' })
+
+/** Replaces the sheet's link. The current one is never shown: whoever has it can open the whole sheet. */
+function SheetLink({ kind }: { kind: InfoKind }) {
+  const { rows, error, loading } = useCollection<InfoDoc>('infoBoard')
+  const [input, setInput] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
+  const link = input.trim()
+  const url = csvUrl(link, kind)
+
+  const save = async () => {
+    const target = linkTarget(rows, kind)
+    if (!url || !target) return setResult({ ok: false, text: `Not saved. ${ERRORS[url ? 'many-docs' : 'bad-link']}` })
+    setBusy(true)
+    setResult(null)
+    try {
+      // Checked first, so that a wrong link never replaces a working one.
+      const sheet = await readOnce(url, kind)
+      if ('error' in sheet) return setResult({ ok: false, text: `Not saved; the previous link stays. ${ERRORS[sheet.error]}` })
+      const ref = doc(db, 'infoBoard', target.id)
+      await runTransaction(db, async (tx) => {
+        tx.set(ref, { ...(await tx.get(ref)).data(), infoName: target.infoName, sheetLink: link })
+      })
+      setInput('')
+      setResult({ ok: true, text: 'Saved. All open screens use the new sheet from now on.' })
+    } catch (e) {
+      setResult({ ok: false, text: saveFailure(e) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <form className="dm-row info-link" onSubmit={(e) => { e.preventDefault(); void save() }}>
+        <input
+          dir="ltr"
+          aria-label={`New sheet link for ${nameOf(kind)}`}
+          placeholder="Paste a new Google Sheets link"
+          autoComplete="off"
+          value={input}
+          onChange={(e) => { setInput(e.target.value); setResult(null) }}
+        />
+        <button className="dm-add" disabled={!link || busy || loading || !!error}>{busy ? 'Checking…' : 'Save link'}</button>
+      </form>
+      {result && <p className={result.ok ? 'users-sub' : 'users-error'} role="status" ref={reveal}>{result.text}</p>}
+    </>
+  )
+}
+
+/** Every open screen, on every computer, reads both sheets again at once instead of within five minutes. */
+function RefreshAll() {
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
+  const refresh = async () => {
+    setBusy(true)
+    setResult(null)
+    try {
+      const ref = doc(db, 'settings', 'infoRefresh')
+      // A transaction, so that without a connection it fails instead of being sent later.
+      await runTransaction(db, async (tx) => {
+        await tx.get(ref)
+        tx.set(ref, { at: Date.now() })
+      })
+      setResult({ ok: true, text: 'Sent. All open screens are reading the food and תורנים sheets again now.' })
+    } catch (e) {
+      setResult({ ok: false, text: saveFailure(e).replace('Not saved', 'Not sent') })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <div className="info-choice">
+        <button onClick={refresh} disabled={busy}>
+          🔄 Update all screens now
+          <small>both sheets, on every computer</small>
+        </button>
+      </div>
+      {result && <p className={result.ok ? 'users-sub' : 'users-error'} role="status">{result.text}</p>}
+    </>
+  )
+}
+
+// Mentor-only: which sheet is used, and which quadrant shows the food or the duty sheet instead of its normal view.
 function InfoBoardManager() {
   const [kind, setKind] = useState<InfoKind>('food')
   const info = useInfoSheet(kind)
@@ -80,7 +173,7 @@ function InfoBoardManager() {
         tx.set(ref, place(readPlacement((await tx.get(ref)).data()), kind, at))
       })
     } catch (e) {
-      setSaveError(`Not saved: ${(e as { code?: string }).code === 'unavailable' ? 'there is no connection.' : e instanceof Error ? e.message : 'unknown error'}`)
+      setSaveError(saveFailure(e))
     } finally {
       setSaving(false)
     }
@@ -88,6 +181,7 @@ function InfoBoardManager() {
 
   return (
     <>
+      <RefreshAll />
       {(saveError ?? settings.error) && <p className="users-error">{saveError ?? settings.error}</p>}
       <h3 className="users-sub">Content</h3>
       <div className="info-choice" role="group" aria-label="Content">
@@ -114,6 +208,7 @@ function InfoBoardManager() {
       {info.error && !info.sheet && <p className="users-sub">It can be put on the display once its sheet can be read (see below), so that it never replaces a working view with an error.</p>}
       <h3 className="users-sub">Sheet</h3>
       <Check {...info} />
+      <SheetLink key={kind} kind={kind} />
     </>
   )
 }

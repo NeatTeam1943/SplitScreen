@@ -52,7 +52,7 @@ export const allowed = (op: 'read' | 'write', col: string, id: string, anon = fa
   const mentor = role() === 'mentor'
   const team = mentor || role() === 'teammember'
   if (col === 'users') return mentor || (signedIn && id === state.auth.currentUser!.uid)
-  if (op === 'write') return mentor && ['birthdays', 'events', 'settings', 'stream'].includes(col)
+  if (op === 'write') return mentor && ['birthdays', 'events', 'settings', 'stream', 'infoBoard'].includes(col)
   if (col === 'events') return signedIn || !state.legacyRules
   if (col === 'birthdays' || col === 'settings' || col === 'stream' || col === 'infoBoard') return team
   if (col === 'timers') return signedIn

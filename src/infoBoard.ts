@@ -38,9 +38,18 @@ export type InfoError =
   | 'malformed' // an answer, but not a table (e.g. a sign-in page)
   | 'layout' // a table without the expected headers
 
+const docsOf = (docs: InfoDoc[], kind: InfoKind) => docs.filter((d) => typeof d.infoName === 'string' && NAMES[kind].includes(norm(d.infoName)))
+
+/** Where a new link for this content is saved: its one document, or a new one. Null if there are several. */
+export function linkTarget(docs: InfoDoc[], kind: InfoKind): { id: string; infoName: string } | null {
+  const found = docsOf(docs, kind)
+  if (found.length > 1) return null
+  return found.length ? { id: found[0].id, infoName: String(found[0].infoName) } : { id: kind, infoName: NAMES[kind][0] }
+}
+
 /** The one document for this content. Never picks between two. */
 export function findLink(docs: InfoDoc[], kind: InfoKind): { link: string } | { error: InfoError } {
-  const found = docs.filter((d) => typeof d.infoName === 'string' && NAMES[kind].includes(norm(d.infoName)))
+  const found = docsOf(docs, kind)
   if (found.length !== 1) return { error: found.length ? 'many-docs' : 'no-doc' }
   const link = found[0].sheetLink
   if (typeof link !== 'string' || !link.trim()) return { error: 'no-link' }

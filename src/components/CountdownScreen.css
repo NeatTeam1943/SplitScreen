@@ -12,7 +12,6 @@
   gap: 1.5cqmin;
   text-align: center;
   color: #fff;
-  font-family: system-ui, 'Segoe UI', Arial, sans-serif;
   overflow: hidden;
   position: relative;
 }
@@ -24,7 +23,7 @@
 /* Label becomes a small pill */
 .cd-label {
   font-size: min(5cqmin, 4.3cqw);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   padding: 0.8cqmin 3cqmin;
@@ -47,7 +46,7 @@
 }
 .cd-title {
   font-size: 10.5cqmin;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.1;
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -78,7 +77,7 @@
 }
 .cd-days {
   color: var(--accent);
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1;
   display: flex;
   align-items: baseline;
@@ -89,7 +88,7 @@
 .cd-days-unit { font-size: 7cqmin; text-transform: uppercase; letter-spacing: 0.06em; }
 .cd-hms {
   font-size: 10.5cqmin;
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   font-family: 'Consolas', 'Courier New', monospace;
   line-height: 1.1;
@@ -129,7 +128,7 @@
   white-space: nowrap;
 }
 .cd-li-when { flex: 0 0 auto; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cd-li-days { color: var(--accent); font-weight: 800; margin-left: 0.5em; }
+.cd-li-days { color: var(--accent); font-weight: 700; margin-left: 0.5em; }
 
 .cd-empty { margin: auto; font-size: 10cqmin; font-weight: 700; }
 

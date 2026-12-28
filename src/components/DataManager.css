@@ -135,6 +135,8 @@
 }
 
 /* InfoBoard tab */
+.info-link { flex-wrap: wrap; margin: 12px 0 8px; }
+.info-link input { flex: 1 1 240px; }
 .info-choice { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 20px; }
 .info-choice button {
   flex: 1 1 160px;

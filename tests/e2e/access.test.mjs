@@ -237,19 +237,12 @@ test('fullscreen: no button where the API is missing (iPhone)', async () => {
   await page.context().close()
 })
 
-test('install button appears when the browser offers it and opens its dialog', on({}, PHONE, async (page) => {
-  assert.equal(await btn(page, 'Install app').count(), 0)
-  await page.evaluate(() => {
-    const e = new Event('beforeinstallprompt', { cancelable: true })
-    e.prompt = async () => { window.__prompted = true }
-    window.dispatchEvent(e)
-  })
+test('installing: nothing on the screen, neither a button nor the browser\'s banner', on({}, PHONE, async (page) => {
   await btn(page, 'Sign in with Google').waitFor()
-  await btn(page, 'Install app').waitFor()
-  await assertNoOverflow(page)
-  await btn(page, 'Install app').click()
-  assert.equal(await page.evaluate(() => window.__prompted), true)
-  assert.equal(await btn(page, 'Install app').count(), 0)
+  const prevented = await page.evaluate(() => !window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true })))
+  assert.equal(prevented, true)
+  await page.waitForTimeout(200)
+  assert.equal(await btn(page, /install/i).count(), 0)
 }))
 
 test('opened without a connection: says loading, not "no dates", then recovers', on({ offline: true }, undefined, async (page) => {
